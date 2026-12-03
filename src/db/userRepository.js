@@ -53,6 +53,40 @@ export async function authenticateUser(db, { email, password }) {
   return toPublicUser(row);
 }
 
+export async function updateProfile(db, userId, { fullName, email }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const taken = await db.getFirstAsync('SELECT id FROM users WHERE email = ? AND id != ?', [
+    normalizedEmail,
+    userId,
+  ]);
+  if (taken) throw new Error('Bu e-posta adresi başka bir hesapta kullanılıyor.');
+  await db.runAsync('UPDATE users SET full_name = ?, email = ? WHERE id = ?', [
+    fullName.trim(),
+    normalizedEmail,
+    userId,
+  ]);
+  return findUserById(db, userId);
+}
+
+export async function changePassword(db, userId, { currentPassword, newPassword }) {
+  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
+  if (!row) throw new Error('Kullanıcı bulunamadı.');
+  const ok = await verifyPassword(currentPassword, row.salt, row.password_hash);
+  if (!ok) throw new Error('Mevcut şifre hatalı.');
+  const salt = generateSalt();
+  const passwordHash = await hashPassword(newPassword, salt);
+  await db.runAsync('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?', [passwordHash, salt, userId]);
+}
+
+// Kullanıcıyı ve ona ait tüm verileri siler (tablolar ON DELETE CASCADE ile bağlı).
+export async function deleteUser(db, userId, password) {
+  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
+  if (!row) return;
+  const ok = await verifyPassword(password, row.salt, row.password_hash);
+  if (!ok) throw new Error('Şifre hatalı.');
+  await db.runAsync('DELETE FROM users WHERE id = ?', [userId]);
+}
+
 export async function getUserSettings(db, userId) {
   return db.getFirstAsync('SELECT theme, pattern, accent FROM user_settings WHERE user_id = ?', [
     userId,

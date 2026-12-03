@@ -107,6 +107,40 @@ export async function deleteExpense(db, userId, id) {
   await db.runAsync('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, userId]);
 }
 
+// ---- Geçmiş aylar (grafik için) ----
+
+// Verilen aylar için gelir ve toplam gider. Sabit giderler her aya eklenir.
+export async function getMonthlyHistory(db, userId, months) {
+  if (months.length === 0) return [];
+  const placeholders = months.map(() => '?').join(',');
+  const [incomes, spent, fixedRow] = await Promise.all([
+    db.getAllAsync(
+      `SELECT month, income FROM budgets WHERE user_id = ? AND month IN (${placeholders})`,
+      [userId, ...months]
+    ),
+    db.getAllAsync(
+      `SELECT month, SUM(amount) AS total FROM expenses
+       WHERE user_id = ? AND month IN (${placeholders}) GROUP BY month`,
+      [userId, ...months]
+    ),
+    db.getFirstAsync('SELECT COALESCE(SUM(amount), 0) AS total FROM fixed_expenses WHERE user_id = ?', [
+      userId,
+    ]),
+  ]);
+  const incomeBy = Object.fromEntries(incomes.map((r) => [r.month, r.income]));
+  const spentBy = Object.fromEntries(spent.map((r) => [r.month, r.total]));
+
+  return months.map((month) => {
+    const hasData = incomeBy[month] !== undefined || spentBy[month] !== undefined;
+    return {
+      month,
+      income: incomeBy[month] ?? 0,
+      // Hiç veri olmayan aylarda sabit gideri de gösterme
+      spent: hasData ? (spentBy[month] ?? 0) + fixedRow.total : 0,
+    };
+  });
+}
+
 // ---- Özet ----
 
 export async function getMonthSummary(db, userId, month) {

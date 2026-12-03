@@ -2,26 +2,36 @@ import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAuth } from '../context/AuthContext';
-import { getMonthSummary } from '../db/budgetRepository';
+import { getMonthlyHistory, getMonthSummary } from '../db/budgetRepository';
+import { shiftMonth } from '../utils/money';
 
 // Seçili ayın bütçe özetini yükler; ekran her odaklandığında ve ay değiştiğinde yeniler.
-export function useMonthSummary(month) {
+// historyMonths > 0 ise grafik için son N ayın gelir/gider geçmişini de getirir.
+export function useMonthSummary(month, { historyMonths = 0 } = {}) {
   const db = useSQLiteContext();
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
+  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
     if (!user) return;
     try {
-      const data = await getMonthSummary(db, user.id, month);
+      const months = Array.from({ length: historyMonths }, (_, i) =>
+        shiftMonth(month, i - historyMonths + 1)
+      );
+      const [data, hist] = await Promise.all([
+        getMonthSummary(db, user.id, month),
+        historyMonths > 0 ? getMonthlyHistory(db, user.id, months) : Promise.resolve([]),
+      ]);
       setSummary(data);
+      setHistory(hist);
     } catch (e) {
       console.warn('Özet yüklenemedi:', e);
     } finally {
       setLoading(false);
     }
-  }, [db, user, month]);
+  }, [db, user, month, historyMonths]);
 
   useEffect(() => {
     reload();
@@ -33,5 +43,5 @@ export function useMonthSummary(month) {
     }, [reload])
   );
 
-  return { summary, loading, reload, db, userId: user?.id };
+  return { summary, history, loading, reload, db, userId: user?.id };
 }

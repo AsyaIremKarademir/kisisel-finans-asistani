@@ -1,7 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { useSQLiteContext } from 'expo-sqlite';
-import { authenticateUser, createUser, findUserById } from '../db/userRepository';
+import {
+  authenticateUser,
+  changePassword,
+  createUser,
+  deleteUser,
+  findUserById,
+  updateProfile,
+} from '../db/userRepository';
 
 // "Beni hatırla" seçilirse kullanıcının kimliği cihazın güvenli deposunda
 // (iOS Keychain / Android Keystore) tutulur ve uygulama açılınca otomatik giriş yapılır.
@@ -60,7 +67,7 @@ export function AuthProvider({ children }) {
       setUser(loggedInUser);
       return loggedInUser;
     },
-    [db, persistSession]
+    [db, persistSession],
   );
 
   const register = useCallback(
@@ -70,7 +77,7 @@ export function AuthProvider({ children }) {
       setUser(newUser);
       return newUser;
     },
-    [db, persistSession]
+    [db, persistSession],
   );
 
   const logout = useCallback(async () => {
@@ -78,9 +85,46 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const saveProfile = useCallback(
+    async ({ fullName, email }) => {
+      const updated = await updateProfile(db, user.id, { fullName, email });
+      // "Beni hatırla" açıksa kayıtlı e-postayı da güncelle
+      if (await SecureStore.getItemAsync(REMEMBERED_USER_KEY)) {
+        await SecureStore.setItemAsync(LAST_EMAIL_KEY, updated.email);
+        setLastEmail(updated.email);
+      }
+      setUser(updated);
+      return updated;
+    },
+    [db, user],
+  );
+
+  const updatePassword = useCallback((data) => changePassword(db, user.id, data), [db, user]);
+
+  const removeAccount = useCallback(
+    async (password) => {
+      await deleteUser(db, user.id, password);
+      await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
+      await SecureStore.deleteItemAsync(LAST_EMAIL_KEY);
+      setLastEmail('');
+      setUser(null);
+    },
+    [db, user],
+  );
+
   const value = useMemo(
-    () => ({ user, isLoading, lastEmail, login, register, logout }),
-    [user, isLoading, lastEmail, login, register, logout]
+    () => ({
+      user,
+      isLoading,
+      lastEmail,
+      login,
+      register,
+      logout,
+      saveProfile,
+      updatePassword,
+      removeAccount,
+    }),
+    [user, isLoading, lastEmail, login, register, logout, saveProfile, updatePassword, removeAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

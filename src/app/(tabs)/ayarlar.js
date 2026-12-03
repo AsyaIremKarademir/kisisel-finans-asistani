@@ -1,5 +1,8 @@
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
+import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../../components/AccountSheets';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import { AccentPicker, PatternPicker, ThemeGrid } from '../../components/AppearancePicker';
@@ -10,6 +13,7 @@ import { DEFAULT_PATTERN, DEFAULT_THEME, spacing } from '../../theme/themes';
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
   const { colors, saveAppearance } = useAppTheme();
+  const [sheet, setSheet] = useState(null); // 'profile' | 'password' | 'delete'
 
   function confirmLogout() {
     Alert.alert('Çıkış yap', 'Hesabından çıkmak istediğine emin misin?', [
@@ -38,6 +42,10 @@ export default function SettingsScreen() {
             <Text style={{ color: colors.textMuted }}>{user?.email}</Text>
           </View>
         </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <MenuItem icon="create-outline" label="Profili düzenle" onPress={() => setSheet('profile')} />
+        <MenuItem icon="key-outline" label="Şifre değiştir" onPress={() => setSheet('password')} />
+        <MenuItem icon="trash-outline" label="Hesabı sil" danger onPress={() => setSheet('delete')} />
       </Card>
 
       <Section title="Tema" subtitle="Uygulamanın genel renkleri">
@@ -54,7 +62,23 @@ export default function SettingsScreen() {
 
       <Button title="Görünümü varsayılana döndür" variant="secondary" onPress={resetAppearance} />
       <Button title="Çıkış Yap" variant="danger" onPress={confirmLogout} style={styles.logout} />
+
+      <ProfileSheet visible={sheet === 'profile'} onClose={() => setSheet(null)} />
+      <PasswordSheet visible={sheet === 'password'} onClose={() => setSheet(null)} />
+      <DeleteAccountSheet visible={sheet === 'delete'} onClose={() => setSheet(null)} />
     </Screen>
+  );
+}
+
+function MenuItem({ icon, label, onPress, danger }) {
+  const { colors } = useAppTheme();
+  const color = danger ? colors.danger : colors.text;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.menuItem, { opacity: pressed ? 0.6 : 1 }]}>
+      <Ionicons name={icon} size={20} color={danger ? colors.danger : colors.primary} />
+      <Text style={[styles.menuLabel, { color }]}>{label}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -76,6 +100,9 @@ const styles = StyleSheet.create({
   avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 22, fontWeight: '800' },
   name: { fontSize: 17, fontWeight: '700', marginBottom: 2 },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.md },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
+  menuLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
   sectionTitle: { fontSize: 17, fontWeight: '800' },
   sectionSub: { fontSize: 13, marginTop: 2, marginBottom: spacing.md },
   logout: { marginTop: spacing.sm, marginBottom: spacing.lg },

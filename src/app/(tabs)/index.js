@@ -7,6 +7,8 @@ import Button from '../../components/Button';
 import ProgressBar from '../../components/ProgressBar';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
+import DonutChart from '../../components/charts/DonutChart';
+import MonthlyBarChart from '../../components/charts/MonthlyBarChart';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useMonthSummary } from '../../hooks/useMonthSummary';
@@ -43,7 +45,7 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const month = currentMonthKey();
-  const { summary, loading } = useMonthSummary(month);
+  const { summary, history, loading } = useMonthSummary(month, { historyMonths: 6 });
   const firstName = user?.fullName?.split(' ')[0] ?? '';
 
   return (
@@ -65,13 +67,13 @@ export default function HomeScreen() {
           <Button title="Bütçeye git" onPress={() => router.navigate('/butce')} style={styles.cta} />
         </Card>
       ) : (
-        <SummaryContent summary={summary} month={month} />
+        <SummaryContent summary={summary} history={history} month={month} />
       )}
     </Screen>
   );
 }
 
-function SummaryContent({ summary, month }) {
+function SummaryContent({ summary, history, month }) {
   const { colors } = useAppTheme();
   const spentRatio = summary.income > 0 ? summary.spentTotal / summary.income : 1;
   const isOver = summary.remaining < 0;
@@ -87,9 +89,7 @@ function SummaryContent({ summary, month }) {
   return (
     <>
       <Card style={styles.heroCard}>
-        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>
-          {formatMonth(month)} · Kalan para
-        </Text>
+        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>{formatMonth(month)} · Kalan para</Text>
         <Text style={[styles.remaining, { color: isOver ? colors.danger : colors.text }]}>
           {formatMoney(summary.remaining)}
         </Text>
@@ -145,18 +145,34 @@ function SummaryContent({ summary, month }) {
         <>
           <SectionHeader title="Kategorilere göre" />
           <Card>
-            {categories.map((c) => (
-              <View key={c.key} style={styles.catRow}>
-                <View style={styles.catHeader}>
-                  <View style={styles.row}>
-                    <Ionicons name={c.icon} size={16} color={c.color} />
-                    <Text style={{ color: colors.text, fontWeight: '600' }}>{c.label}</Text>
+            <DonutChart data={categories} centerLabel="Bu ay" />
+            <View style={styles.catList}>
+              {categories.map((c) => (
+                <View key={c.key} style={styles.catRow}>
+                  <View style={styles.catHeader}>
+                    <View style={styles.row}>
+                      <Ionicons name={c.icon} size={16} color={c.color} />
+                      <Text style={{ color: colors.text, fontWeight: '600' }}>{c.label}</Text>
+                    </View>
+                    <Text style={{ color: colors.textMuted, fontWeight: '600' }}>{formatMoney(c.total)}</Text>
                   </View>
-                  <Text style={{ color: colors.textMuted, fontWeight: '600' }}>{formatMoney(c.total)}</Text>
+                  <ProgressBar
+                    ratio={summary.spentTotal ? c.total / summary.spentTotal : 0}
+                    color={c.color}
+                    height={6}
+                  />
                 </View>
-                <ProgressBar ratio={summary.spentTotal ? c.total / summary.spentTotal : 0} color={c.color} height={6} />
-              </View>
-            ))}
+              ))}
+            </View>
+          </Card>
+        </>
+      ) : null}
+
+      {history.some((h) => h.income > 0 || h.spent > 0) ? (
+        <>
+          <SectionHeader title="Son 6 ay" subtitle="Bütçe ve harcama karşılaştırması" />
+          <Card>
+            <MonthlyBarChart data={history} />
           </Card>
         </>
       ) : null}
@@ -192,6 +208,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1 },
   statLabel: { fontSize: 12, marginBottom: 2 },
   statValue: { fontSize: 14, fontWeight: '700' },
+  catList: { marginTop: spacing.lg },
   catRow: { marginBottom: spacing.md },
   catHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
 });
