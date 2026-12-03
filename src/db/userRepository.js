@@ -54,13 +54,16 @@ export async function authenticateUser(db, { email, password }) {
 }
 
 export async function getUserSettings(db, userId) {
-  return db.getFirstAsync('SELECT theme, pattern FROM user_settings WHERE user_id = ?', [userId]);
+  return db.getFirstAsync('SELECT theme, pattern, accent FROM user_settings WHERE user_id = ?', [
+    userId,
+  ]);
 }
 
-export async function updateUserSettings(db, userId, { theme, pattern }) {
+export async function updateUserSettings(db, userId, { theme, pattern, accent }) {
   await db.runAsync(
-    `INSERT INTO user_settings (user_id, theme, pattern) VALUES (?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET theme = excluded.theme, pattern = excluded.pattern`,
-    [userId, theme, pattern]
+    `INSERT INTO user_settings (user_id, theme, pattern, accent) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       theme = excluded.theme, pattern = excluded.pattern, accent = excluded.accent`,
+    [userId, theme, pattern, accent ?? null]
   );
 }

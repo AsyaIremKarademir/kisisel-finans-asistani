@@ -1,10 +1,11 @@
 // Uygulamanın renk temaları.
-// Varsayılan tema "gece" (siyah ekran). Kullanıcı Ayarlar'dan değiştirebilecek (Adım 4).
+// Varsayılan tema "gece" (siyah ekran). Kullanıcı Ayarlar'dan tema, vurgu rengi ve
+// arka plan motifini değiştirebilir; seçimler kendi hesabına kaydedilir.
 
 export const THEMES = {
   gece: {
     key: 'gece',
-    label: 'Gece (Siyah)',
+    label: 'Gece',
     dark: true,
     colors: {
       background: '#0B0B0F',
@@ -18,6 +19,24 @@ export const THEMES = {
       success: '#2ECC71',
       danger: '#FF5C6C',
       warning: '#F5B942',
+    },
+  },
+  zifiri: {
+    key: 'zifiri',
+    label: 'Zifiri (AMOLED)',
+    dark: true,
+    colors: {
+      background: '#000000',
+      surface: '#0D0D0D',
+      surfaceAlt: '#171717',
+      border: '#242424',
+      text: '#FFFFFF',
+      textMuted: '#8E8E93',
+      primary: '#FFFFFF',
+      primaryText: '#000000',
+      success: '#30D158',
+      danger: '#FF453A',
+      warning: '#FFD60A',
     },
   },
   okyanus: {
@@ -56,9 +75,45 @@ export const THEMES = {
       warning: '#E9C46A',
     },
   },
+  gul: {
+    key: 'gul',
+    label: 'Gül Kurusu',
+    dark: true,
+    colors: {
+      background: '#170C12',
+      surface: '#22131B',
+      surfaceAlt: '#2E1A25',
+      border: '#43263A',
+      text: '#FBEFF4',
+      textMuted: '#BE98AA',
+      primary: '#FF6FA5',
+      primaryText: '#2A0716',
+      success: '#4CD69B',
+      danger: '#FF5C6C',
+      warning: '#F7C35F',
+    },
+  },
+  gunbatimi: {
+    key: 'gunbatimi',
+    label: 'Gün Batımı',
+    dark: true,
+    colors: {
+      background: '#1A0F0A',
+      surface: '#26170F',
+      surfaceAlt: '#331F15',
+      border: '#4A2E1F',
+      text: '#FFF3EA',
+      textMuted: '#C9A48E',
+      primary: '#FF8A3D',
+      primaryText: '#2A1206',
+      success: '#5BD48A',
+      danger: '#FF5C5C',
+      warning: '#FFD166',
+    },
+  },
   gunduz: {
     key: 'gunduz',
-    label: 'Gündüz (Açık)',
+    label: 'Gündüz',
     dark: false,
     colors: {
       background: '#F4F5F9',
@@ -74,18 +129,67 @@ export const THEMES = {
       warning: '#C98A0B',
     },
   },
+  krem: {
+    key: 'krem',
+    label: 'Krem',
+    dark: false,
+    colors: {
+      background: '#F8F3EA',
+      surface: '#FFFCF6',
+      surfaceAlt: '#F0E8DA',
+      border: '#E2D6C2',
+      text: '#2B2118',
+      textMuted: '#857462',
+      primary: '#B5651D',
+      primaryText: '#FFFFFF',
+      success: '#2F8F5B',
+      danger: '#C8423B',
+      warning: '#B7832F',
+    },
+  },
 };
 
 export const DEFAULT_THEME = 'gece';
 
-// Arka plan motifleri (Adım 4'te Ayarlar ekranından seçilecek).
+// Vurgu rengi: düğmeler, seçili sekme, çubuklar. null = temanın kendi rengi.
+export const ACCENTS = [
+  '#7C5CFF',
+  '#25B9E8',
+  '#2ECC71',
+  '#F5B942',
+  '#FF8A3D',
+  '#FF5C6C',
+  '#FF6FA5',
+  '#A29BFE',
+];
+
+// Arka plan motifleri (SVG desenleri ile çizilir, bkz. components/PatternBackground.js)
 export const PATTERNS = {
   duz: { key: 'duz', label: 'Düz' },
   noktali: { key: 'noktali', label: 'Noktalı' },
   cizgili: { key: 'cizgili', label: 'Çizgili' },
+  kareli: { key: 'kareli', label: 'Kareli' },
+  dalgali: { key: 'dalgali', label: 'Dalgalı' },
+  elmas: { key: 'elmas', label: 'Elmas' },
 };
 
 export const DEFAULT_PATTERN = 'duz';
+
+// Arka plan rengine göre okunabilir yazı rengi (siyah veya beyaz) seçer.
+export function readableTextOn(hex) {
+  const c = hex.replace('#', '');
+  const r = parseInt(c.slice(0, 2), 16);
+  const g = parseInt(c.slice(2, 4), 16);
+  const b = parseInt(c.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? '#111111' : '#FFFFFF';
+}
+
+export function buildColors(themeKey, accent) {
+  const theme = THEMES[themeKey] ?? THEMES[DEFAULT_THEME];
+  if (!accent) return theme.colors;
+  return { ...theme.colors, primary: accent, primaryText: readableTextOn(accent) };
+}
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
 export const radius = { sm: 8, md: 12, lg: 18 };

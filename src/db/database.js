@@ -70,6 +70,11 @@ const MIGRATIONS = [
     fetched_at TEXT NOT NULL
   );
   `,
+
+  // 4: Kullanıcıya özel vurgu rengi
+  `
+  ALTER TABLE user_settings ADD COLUMN accent TEXT;
+  `,
 ];
 
 export async function migrateDbIfNeeded(db) {
