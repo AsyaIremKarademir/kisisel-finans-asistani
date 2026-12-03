@@ -61,6 +61,15 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_expenses_user_month ON expenses (user_id, month);
   CREATE INDEX IF NOT EXISTS idx_fixed_user ON fixed_expenses (user_id);
   `,
+
+  // 3: Döviz / altın kurları için çevrimdışı önbellek
+  `
+  CREATE TABLE IF NOT EXISTS rates_cache (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    payload TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrateDbIfNeeded(db) {
