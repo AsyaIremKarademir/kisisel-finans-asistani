@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../context/ThemeContext';
 
-// Alt sekme çubuğu. Bütçe ve Kurlar sekmeleri sonraki adımlarda eklenecek.
+// Alt sekme çubuğu. Kurlar sekmesi sonraki adımda eklenecek.
 export default function TabsLayout() {
   const { colors } = useAppTheme();
 
@@ -22,6 +22,13 @@ export default function TabsLayout() {
         options={{
           title: 'Özet',
           tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="butce"
+        options={{
+          title: 'Bütçe',
+          tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

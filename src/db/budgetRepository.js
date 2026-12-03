@@ -1,0 +1,137 @@
+// Bütçe, sabit gider ve harcama tablolarıyla ilgili veritabanı işlemleri.
+// "month" alanı her zaman "YYYY-AA" biçimindedir (ör. 2026-12).
+
+// ---- Aylık gelir / bütçe ----
+
+export async function getMonthlyIncome(db, userId, month) {
+  const row = await db.getFirstAsync('SELECT income FROM budgets WHERE user_id = ? AND month = ?', [
+    userId,
+    month,
+  ]);
+  return row ? row.income : null;
+}
+
+// Bu ay için bütçe girilmemişse en son girilen ayın gelirini öner.
+export async function getLatestIncomeBefore(db, userId, month) {
+  const row = await db.getFirstAsync(
+    'SELECT income FROM budgets WHERE user_id = ? AND month < ? ORDER BY month DESC LIMIT 1',
+    [userId, month]
+  );
+  return row ? row.income : null;
+}
+
+export async function setMonthlyIncome(db, userId, month, income) {
+  await db.runAsync(
+    `INSERT INTO budgets (user_id, month, income) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, month) DO UPDATE SET income = excluded.income`,
+    [userId, month, income]
+  );
+}
+
+// ---- Sabit giderler (her ay tekrar eden) ----
+
+function mapFixed(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    amount: row.amount,
+    category: row.category,
+    dueDay: row.due_day,
+  };
+}
+
+export async function listFixedExpenses(db, userId) {
+  const rows = await db.getAllAsync(
+    `SELECT * FROM fixed_expenses WHERE user_id = ?
+     ORDER BY CASE WHEN due_day IS NULL THEN 99 ELSE due_day END, name COLLATE NOCASE`,
+    [userId]
+  );
+  return rows.map(mapFixed);
+}
+
+export async function addFixedExpense(db, userId, { name, amount, category, dueDay }) {
+  await db.runAsync(
+    'INSERT INTO fixed_expenses (user_id, name, amount, category, due_day) VALUES (?, ?, ?, ?, ?)',
+    [userId, name.trim(), amount, category, dueDay ?? null]
+  );
+}
+
+export async function updateFixedExpense(db, userId, id, { name, amount, category, dueDay }) {
+  await db.runAsync(
+    `UPDATE fixed_expenses SET name = ?, amount = ?, category = ?, due_day = ?
+     WHERE id = ? AND user_id = ?`,
+    [name.trim(), amount, category, dueDay ?? null, id, userId]
+  );
+}
+
+export async function deleteFixedExpense(db, userId, id) {
+  await db.runAsync('DELETE FROM fixed_expenses WHERE id = ? AND user_id = ?', [id, userId]);
+}
+
+// ---- Tek seferlik harcamalar ----
+
+function mapExpense(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    amount: row.amount,
+    category: row.category,
+    spentOn: row.spent_on,
+  };
+}
+
+export async function listExpenses(db, userId, month) {
+  const rows = await db.getAllAsync(
+    'SELECT * FROM expenses WHERE user_id = ? AND month = ? ORDER BY spent_on DESC, id DESC',
+    [userId, month]
+  );
+  return rows.map(mapExpense);
+}
+
+export async function addExpense(db, userId, { title, amount, category, spentOn }) {
+  await db.runAsync(
+    'INSERT INTO expenses (user_id, month, title, amount, category, spent_on) VALUES (?, ?, ?, ?, ?, ?)',
+    [userId, spentOn.slice(0, 7), title.trim(), amount, category, spentOn]
+  );
+}
+
+export async function updateExpense(db, userId, id, { title, amount, category, spentOn }) {
+  await db.runAsync(
+    `UPDATE expenses SET month = ?, title = ?, amount = ?, category = ?, spent_on = ?
+     WHERE id = ? AND user_id = ?`,
+    [spentOn.slice(0, 7), title.trim(), amount, category, spentOn, id, userId]
+  );
+}
+
+export async function deleteExpense(db, userId, id) {
+  await db.runAsync('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, userId]);
+}
+
+// ---- Özet ----
+
+export async function getMonthSummary(db, userId, month) {
+  const [income, suggestedIncome, fixed, expenses] = await Promise.all([
+    getMonthlyIncome(db, userId, month),
+    getLatestIncomeBefore(db, userId, month),
+    listFixedExpenses(db, userId),
+    listExpenses(db, userId, month),
+  ]);
+
+  const fixedTotal = fixed.reduce((sum, f) => sum + f.amount, 0);
+  const expenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const hasBudget = income !== null;
+  const effectiveIncome = income ?? 0;
+
+  return {
+    month,
+    hasBudget,
+    income: effectiveIncome,
+    suggestedIncome,
+    fixed,
+    expenses,
+    fixedTotal,
+    expenseTotal,
+    spentTotal: fixedTotal + expenseTotal,
+    remaining: effectiveIncome - fixedTotal - expenseTotal,
+  };
+}

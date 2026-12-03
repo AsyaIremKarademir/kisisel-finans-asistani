@@ -1,9 +1,17 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
+import Button from '../../components/Button';
+import ProgressBar from '../../components/ProgressBar';
+import SectionHeader from '../../components/SectionHeader';
+import ExpenseRow from '../../components/ExpenseRow';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { useMonthSummary } from '../../hooks/useMonthSummary';
+import { getCategory } from '../../constants/categories';
+import { currentMonthKey, daysInMonth, formatMoney, formatMonth } from '../../utils/money';
 import { spacing } from '../../theme/themes';
 
 function greeting() {
@@ -14,9 +22,28 @@ function greeting() {
   return 'İyi akşamlar';
 }
 
+// Kategori bazında toplamlar (sabit + tek seferlik)
+function categoryTotals(summary) {
+  const totals = {};
+  [...summary.fixed, ...summary.expenses].forEach((item) => {
+    totals[item.category] = (totals[item.category] ?? 0) + item.amount;
+  });
+  return Object.entries(totals)
+    .map(([key, total]) => ({ ...getCategory(key), total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+// Bu ay henüz ödeme günü gelmemiş sabit giderler
+function upcomingFixed(summary) {
+  const today = new Date().getDate();
+  return summary.fixed.filter((f) => f.dueDay && f.dueDay >= today).slice(0, 3);
+}
+
 export default function HomeScreen() {
   const { user } = useAuth();
   const { colors } = useAppTheme();
+  const month = currentMonthKey();
+  const { summary, loading } = useMonthSummary(month);
   const firstName = user?.fullName?.split(' ')[0] ?? '';
 
   return (
@@ -24,24 +51,147 @@ export default function HomeScreen() {
       <Text style={[styles.hello, { color: colors.textMuted }]}>{greeting()},</Text>
       <Text style={[styles.name, { color: colors.text }]}>{firstName} 👋</Text>
 
-      <Card style={styles.card}>
-        <View style={styles.row}>
-          <Ionicons name="construct-outline" size={22} color={colors.primary} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Bütçe özeti yakında</Text>
+      {loading || !summary ? (
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
+      ) : !summary.hasBudget ? (
+        <Card>
+          <View style={styles.row}>
+            <Ionicons name="wallet-outline" size={22} color={colors.primary} />
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{formatMonth(month)} bütçeni gir</Text>
+          </View>
+          <Text style={[styles.muted, { color: colors.textMuted }]}>
+            Aylık gelirini ve sabit giderlerini girdiğinde kalan paranı burada göreceksin.
+          </Text>
+          <Button title="Bütçeye git" onPress={() => router.navigate('/butce')} style={styles.cta} />
+        </Card>
+      ) : (
+        <SummaryContent summary={summary} month={month} />
+      )}
+    </Screen>
+  );
+}
+
+function SummaryContent({ summary, month }) {
+  const { colors } = useAppTheme();
+  const spentRatio = summary.income > 0 ? summary.spentTotal / summary.income : 1;
+  const isOver = summary.remaining < 0;
+  const barColor = isOver ? colors.danger : spentRatio > 0.8 ? colors.warning : colors.success;
+
+  const today = new Date().getDate();
+  const daysLeft = daysInMonth(month) - today + 1;
+  const dailyAllowance = !isOver && daysLeft > 0 ? summary.remaining / daysLeft : 0;
+
+  const categories = categoryTotals(summary);
+  const upcoming = upcomingFixed(summary);
+
+  return (
+    <>
+      <Card style={styles.heroCard}>
+        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>
+          {formatMonth(month)} · Kalan para
+        </Text>
+        <Text style={[styles.remaining, { color: isOver ? colors.danger : colors.text }]}>
+          {formatMoney(summary.remaining)}
+        </Text>
+        <ProgressBar ratio={spentRatio} color={barColor} />
+        <Text style={[styles.muted, styles.ratioText, { color: colors.textMuted }]}>
+          Bütçenin %{Math.round(Math.min(spentRatio, 9.99) * 100)}'i kullanıldı
+        </Text>
+
+        <View style={styles.statsRow}>
+          <Stat label="Bütçe" value={summary.income} />
+          <Stat label="Sabit" value={summary.fixedTotal} />
+          <Stat label="Harcama" value={summary.expenseTotal} />
         </View>
-        <Text style={{ color: colors.textMuted, lineHeight: 20 }}>
-          Bir sonraki adımda aylık bütçeni ve sabit giderlerini girip kalan paranı burada
-          görebileceksin.
+      </Card>
+
+      <Card>
+        <View style={styles.row}>
+          <Ionicons
+            name={isOver ? 'alert-circle-outline' : 'sunny-outline'}
+            size={22}
+            color={isOver ? colors.danger : colors.warning}
+          />
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {isOver ? 'Bütçeyi aştın' : 'Günlük harcama limitin'}
+          </Text>
+        </View>
+        <Text style={[styles.muted, { color: colors.textMuted }]}>
+          {isOver
+            ? `Bu ay bütçeni ${formatMoney(-summary.remaining)} aştın. Harcamalarını gözden geçirmek isteyebilirsin.`
+            : `Ay sonuna ${daysLeft} gün var. Günde en fazla ${formatMoney(dailyAllowance)} harcayabilirsin.`}
         </Text>
       </Card>
-    </Screen>
+
+      {upcoming.length > 0 ? (
+        <>
+          <SectionHeader title="Yaklaşan ödemeler" />
+          <Card>
+            {upcoming.map((f) => (
+              <ExpenseRow
+                key={f.id}
+                title={f.name}
+                subtitle={f.dueDay === today ? 'Bugün' : `${f.dueDay - today} gün sonra`}
+                amount={f.amount}
+                category={f.category}
+                onPress={() => router.navigate('/butce')}
+              />
+            ))}
+          </Card>
+        </>
+      ) : null}
+
+      {categories.length > 0 ? (
+        <>
+          <SectionHeader title="Kategorilere göre" />
+          <Card>
+            {categories.map((c) => (
+              <View key={c.key} style={styles.catRow}>
+                <View style={styles.catHeader}>
+                  <View style={styles.row}>
+                    <Ionicons name={c.icon} size={16} color={c.color} />
+                    <Text style={{ color: colors.text, fontWeight: '600' }}>{c.label}</Text>
+                  </View>
+                  <Text style={{ color: colors.textMuted, fontWeight: '600' }}>{formatMoney(c.total)}</Text>
+                </View>
+                <ProgressBar ratio={summary.spentTotal ? c.total / summary.spentTotal : 0} color={c.color} height={6} />
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Stat({ label, value }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statLabel, { color: colors.textMuted }]}>{label}</Text>
+      <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+        {formatMoney(value)}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   hello: { fontSize: 16, marginTop: spacing.sm },
   name: { fontSize: 28, fontWeight: '800', marginBottom: spacing.lg },
-  card: { marginTop: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  loader: { marginTop: spacing.xl },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   cardTitle: { fontSize: 17, fontWeight: '700' },
+  muted: { lineHeight: 20 },
+  cta: { marginTop: spacing.md },
+  heroCard: { paddingVertical: spacing.lg },
+  cardLabel: { fontSize: 13, fontWeight: '600' },
+  remaining: { fontSize: 36, fontWeight: '800', marginVertical: spacing.sm },
+  ratioText: { marginTop: spacing.sm, fontSize: 13 },
+  statsRow: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
+  stat: { flex: 1 },
+  statLabel: { fontSize: 12, marginBottom: 2 },
+  statValue: { fontSize: 14, fontWeight: '700' },
+  catRow: { marginBottom: spacing.md },
+  catHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
 });
