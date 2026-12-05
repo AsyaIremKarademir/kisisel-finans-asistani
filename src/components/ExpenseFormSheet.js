@@ -5,7 +5,7 @@ import TextField from './TextField';
 import Button from './Button';
 import CategoryPicker from './CategoryPicker';
 import { useAppTheme } from '../context/ThemeContext';
-import { amountToInput, currentMonthKey, daysInMonth, formatMonth, parseAmount } from '../utils/money';
+import { amountToInput, currentMonthKey, daysInMonth, formatAmountInput, formatMonth, parseAmount } from '../utils/money';
 import { spacing } from '../theme/themes';
 
 // Hem sabit gider (mode="fixed") hem tek seferlik harcama (mode="expense") için ortak form.
@@ -108,7 +108,7 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, onSubm
         label="Tutar (₺)"
         placeholder="0,00"
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(t) => setAmount(formatAmountInput(t))}
         error={errors.amount}
         keyboardType="decimal-pad"
       />

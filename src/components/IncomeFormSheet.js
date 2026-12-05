@@ -4,7 +4,7 @@ import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import Button from './Button';
 import { useAppTheme } from '../context/ThemeContext';
-import { amountToInput, formatMonth, parseAmount } from '../utils/money';
+import { amountToInput, formatAmountInput, formatMonth, parseAmount } from '../utils/money';
 import { spacing } from '../theme/themes';
 
 export default function IncomeFormSheet({ visible, month, currentIncome, suggestedIncome, onSubmit, onClose }) {
@@ -45,7 +45,7 @@ export default function IncomeFormSheet({ visible, month, currentIncome, suggest
         label="Aylık gelir / bütçe (₺)"
         placeholder="0,00"
         value={value}
-        onChangeText={setValue}
+        onChangeText={(t) => setValue(formatAmountInput(t))}
         error={error}
         keyboardType="decimal-pad"
         autoFocus

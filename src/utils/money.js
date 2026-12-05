@@ -14,7 +14,7 @@ export function formatMoney(value) {
 // "1.250,50" / "1250.50" / "1250" gibi girişleri sayıya çevirir. Geçersizse null döner.
 export function parseAmount(text) {
   if (text === null || text === undefined) return null;
-  let s = String(text).trim().replace(/\s|₺|TL/gi, '');
+  let s = String(text).trim().replace(/\s|₺|TL/gi, '').replace(/,$/, '');
   if (!s) return null;
 
   const hasComma = s.includes(',');
@@ -34,10 +34,33 @@ export function parseAmount(text) {
   return Number.isFinite(value) ? value : null;
 }
 
-// Sayıyı düzenleme alanında gösterilecek metne çevirir: 1250.5 → "1250,50"
+function groupThousands(digits) {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+// Tutar alanına yazılan metni yazarken biçimlendirir: "2000" → "2.000",
+// "1250000,5" → "1.250.000,5". Ondalık ayırıcı virgüldür; klavye nokta
+// gönderirse (sonda yazılan ".") virgül olarak kabul edilir. En fazla 2 ondalık.
+export function formatAmountInput(text) {
+  let s = String(text ?? '').replace(/[^\d.,]/g, '');
+  if (!s.includes(',') && s.endsWith('.')) s = `${s.slice(0, -1)},`;
+
+  const commaIndex = s.indexOf(',');
+  const hasComma = commaIndex !== -1;
+  let intPart = (hasComma ? s.slice(0, commaIndex) : s).replace(/\D/g, '');
+  const decPart = hasComma ? s.slice(commaIndex + 1).replace(/\D/g, '').slice(0, 2) : '';
+
+  intPart = intPart.replace(/^0+(?=\d)/, '');
+  if (hasComma && !intPart) intPart = '0';
+
+  return groupThousands(intPart) + (hasComma ? `,${decPart}` : '');
+}
+
+// Sayıyı düzenleme alanında gösterilecek metne çevirir: 1250.5 → "1.250,50", 2000 → "2.000"
 export function amountToInput(value) {
   if (value === null || value === undefined) return '';
-  return value.toFixed(2).replace('.', ',');
+  const [intPart, decPart] = value.toFixed(2).split('.');
+  return groupThousands(intPart) + (decPart === '00' ? '' : `,${decPart}`);
 }
 
 const MONTH_NAMES = [

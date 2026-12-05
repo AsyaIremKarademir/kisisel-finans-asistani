@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Card from './Card';
 import TextField from './TextField';
 import { useAppTheme } from '../context/ThemeContext';
-import { parseAmount, formatMoney } from '../utils/money';
+import { formatAmountInput, parseAmount, formatMoney } from '../utils/money';
 import { radius, spacing } from '../theme/themes';
 
 // TL ↔ döviz / altın çevirici. Ons (USD bazlı) hariç tüm kalemler TL karşılığıyla hesaplanır.
@@ -57,7 +57,7 @@ export default function CurrencyConverter({ items }) {
           style={styles.flex}
           label={fromTry ? 'Türk Lirası (₺)' : selected.label}
           value={amount}
-          onChangeText={setAmount}
+          onChangeText={(t) => setAmount(formatAmountInput(t))}
           keyboardType="decimal-pad"
           placeholder="0"
         />
