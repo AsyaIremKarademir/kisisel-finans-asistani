@@ -77,8 +77,28 @@ const MIGRATIONS = [
   `,
 ];
 
+// Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).
+const APP_TABLES = ['expenses', 'fixed_expenses', 'budgets', 'user_settings', 'rates_cache', 'users'];
+
+// Cihazda eski/uyumsuz bir şemayla oluşmuş finans.db varsa (ör. users tablosunda
+// email sütunu yoksa) CREATE TABLE IF NOT EXISTS tabloyu düzeltmez ve user_version
+// ilerlediği için göçler de tekrar çalışmaz. Böyle bir tabloda hiçbir hesap
+// açılamayacağından, tabloları silip göçleri baştan çalıştırmak güvenlidir.
+async function resetIfSchemaIsStale(db) {
+  const columns = await db.getAllAsync('PRAGMA table_info(users)');
+  if (columns.length === 0) return;
+  if (columns.some((c) => c.name === 'email')) return;
+
+  await db.execAsync('PRAGMA foreign_keys = OFF;');
+  for (const table of APP_TABLES) {
+    await db.execAsync(`DROP TABLE IF EXISTS ${table};`);
+  }
+  await db.execAsync('PRAGMA user_version = 0; PRAGMA foreign_keys = ON;');
+}
+
 export async function migrateDbIfNeeded(db) {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  await resetIfSchemaIsStale(db);
 
   const row = await db.getFirstAsync('PRAGMA user_version');
   let currentVersion = row?.user_version ?? 0;
