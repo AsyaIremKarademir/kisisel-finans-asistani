@@ -4,8 +4,14 @@ import { useAppTheme } from '../context/ThemeContext';
 import { CATEGORIES } from '../constants/categories';
 import { radius, spacing } from '../theme/themes';
 
-export default function CategoryPicker({ value, onChange }) {
+// allLabel verilirse başa "hepsi" seçeneği eklenir; seçildiğinde onChange(null) çağrılır.
+const ALL_OPTION = { key: null, icon: 'apps-outline' };
+
+export default function CategoryPicker({ value, onChange, allLabel }) {
   const { colors } = useAppTheme();
+  const options = allLabel
+    ? [{ ...ALL_OPTION, label: allLabel, color: colors.primary }, ...CATEGORIES]
+    : CATEGORIES;
   return (
     <ScrollView
       horizontal
@@ -13,11 +19,11 @@ export default function CategoryPicker({ value, onChange }) {
       contentContainerStyle={styles.row}
       keyboardShouldPersistTaps="handled"
     >
-      {CATEGORIES.map((c) => {
+      {options.map((c) => {
         const selected = c.key === value;
         return (
           <Pressable
-            key={c.key}
+            key={c.key ?? 'all'}
             onPress={() => onChange(c.key)}
             style={[
               styles.chip,

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
@@ -8,6 +8,7 @@ import IconBadge from '../../components/IconBadge';
 import MonthSwitcher from '../../components/MonthSwitcher';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
+import ExpenseFilters from '../../components/ExpenseFilters';
 import ExpenseFormSheet from '../../components/ExpenseFormSheet';
 import IncomeFormSheet from '../../components/IncomeFormSheet';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -23,7 +24,8 @@ import {
 } from '../../db/budgetRepository';
 import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
-import { spacing } from '../../theme/themes';
+import { filterExpenses } from '../../utils/expenseFilters';
+import { radius, spacing } from '../../theme/themes';
 
 export default function BudgetScreen() {
   const { colors } = useAppTheme();
@@ -33,6 +35,22 @@ export default function BudgetScreen() {
   const [incomeOpen, setIncomeOpen] = useState(false);
   // form: { mode: 'fixed' | 'expense', item: kayıt veya null }
   const [form, setForm] = useState(null);
+
+  // Harcamalar listesi için arama, kategori filtresi ve sıralama
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(null);
+  const [sort, setSort] = useState('newest');
+
+  const expenses = summary?.expenses;
+  const visibleExpenses = useMemo(
+    () => filterExpenses(expenses ?? [], { query, category, sort }),
+    [expenses, query, category, sort]
+  );
+  const visibleTotal = useMemo(
+    () => visibleExpenses.reduce((sum, e) => sum + e.amount, 0),
+    [visibleExpenses]
+  );
+  const isFiltering = query.trim() !== '' || category !== null;
 
   if (loading || !summary) {
     return (
@@ -66,8 +84,16 @@ export default function BudgetScreen() {
     await reload();
   }
 
-  return (
-    <Screen edges={['top']}>
+  function clearFilters() {
+    setQuery('');
+    setCategory(null);
+  }
+
+  const hasExpenses = summary.expenses.length > 0;
+
+  // Liste başlığı: ay seçimi, gelir, sabit giderler ve harcama filtreleri
+  const listHeader = (
+    <>
       <Text style={[styles.title, { color: colors.text }]}>Bütçe</Text>
       <MonthSwitcher month={month} onChange={setMonth} />
 
@@ -117,28 +143,80 @@ export default function BudgetScreen() {
       {/* Bu ayki harcamalar */}
       <SectionHeader
         title="Harcamalar"
-        subtitle={`Bu ay toplam ${formatMoney(summary.expenseTotal)}`}
+        subtitle={
+          isFiltering
+            ? `${visibleExpenses.length} sonuç · toplam ${formatMoney(visibleTotal)}`
+            : `Bu ay toplam ${formatMoney(summary.expenseTotal)}`
+        }
         actionLabel="Ekle"
         onAction={() => setForm({ mode: 'expense', item: null })}
       />
-      <Card>
-        {summary.expenses.length === 0 ? (
-          <EmptyText text="Market, yemek, ulaşım gibi tek seferlik harcamalarını buraya ekle." />
-        ) : (
-          summary.expenses.map((e, i) => (
-            <View key={e.id}>
-              {i > 0 ? <Divider /> : null}
-              <ExpenseRow
-                title={e.title}
-                subtitle={formatDay(e.spentOn)}
-                amount={e.amount}
-                category={e.category}
-                onPress={() => setForm({ mode: 'expense', item: e })}
-              />
-            </View>
-          ))
-        )}
-      </Card>
+      {hasExpenses ? (
+        <ExpenseFilters
+          query={query}
+          onQueryChange={setQuery}
+          category={category}
+          onCategoryChange={setCategory}
+          sort={sort}
+          onSortChange={setSort}
+        />
+      ) : null}
+    </>
+  );
+
+  const listEmpty = (
+    <Card>
+      {hasExpenses ? (
+        <>
+          <EmptyText text="Aramana uyan harcama bulunamadı." />
+          <Pressable onPress={clearFilters} hitSlop={8}>
+            <Text style={[styles.clearFilters, { color: colors.primary }]}>Filtreleri temizle</Text>
+          </Pressable>
+        </>
+      ) : (
+        <EmptyText text="Market, yemek, ulaşım gibi tek seferlik harcamalarını buraya ekle." />
+      )}
+    </Card>
+  );
+
+  // Her satır, kartın bir parçası gibi görünsün diye ilk ve son satırın köşeleri yuvarlatılır.
+  function renderExpense({ item, index }) {
+    const isFirst = index === 0;
+    const isLast = index === visibleExpenses.length - 1;
+    return (
+      <View
+        style={[
+          styles.listItem,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+          isFirst && styles.listItemFirst,
+          isLast && styles.listItemLast,
+        ]}
+      >
+        <ExpenseRow
+          title={item.title}
+          subtitle={formatDay(item.spentOn)}
+          amount={item.amount}
+          category={item.category}
+          onPress={() => setForm({ mode: 'expense', item })}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Screen edges={['top']} scroll={false} contentStyle={styles.noPadding}>
+      <FlatList
+        data={visibleExpenses}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={renderExpense}
+        ItemSeparatorComponent={ExpenseSeparator}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      />
 
       <IncomeFormSheet
         visible={incomeOpen}
@@ -165,6 +243,16 @@ export default function BudgetScreen() {
   );
 }
 
+// Satırlar arasındaki çizgi; kartın kenarlıkları kesilmesin diye satırla aynı zeminde çizilir.
+function ExpenseSeparator() {
+  const { colors } = useAppTheme();
+  return (
+    <View style={[styles.listItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Divider />
+    </View>
+  );
+}
+
 function EmptyText({ text }) {
   const { colors } = useAppTheme();
   return <Text style={[styles.empty, { color: colors.textMuted }]}>{text}</Text>;
@@ -179,4 +267,21 @@ const styles = StyleSheet.create({
   incomeValue: { fontSize: 26, fontWeight: '800' },
   incomeEmpty: { fontSize: 18, fontWeight: '700' },
   empty: { paddingVertical: spacing.sm, lineHeight: 20 },
+  clearFilters: { fontWeight: '700', paddingBottom: spacing.xs },
+  noPadding: { padding: 0 },
+  listContent: { flexGrow: 1, padding: spacing.lg },
+  listItem: { borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: spacing.md },
+  listItemFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    paddingTop: spacing.sm,
+  },
+  listItemLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    paddingBottom: spacing.sm,
+    marginBottom: spacing.md,
+  },
 });
