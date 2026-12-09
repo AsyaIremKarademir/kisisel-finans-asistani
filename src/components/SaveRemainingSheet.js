@@ -4,6 +4,7 @@ import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import Button from './Button';
 import { useAppTheme } from '../context/ThemeContext';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 import { amountToInput, formatAmountInput, formatMoney, formatMonth, parseAmount } from '../utils/money';
 import { spacing } from '../theme/themes';
 
@@ -13,19 +14,15 @@ export default function SaveRemainingSheet({ visible, month, remaining, onSubmit
   const [value, setValue] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [wasVisible, setWasVisible] = useState(false);
 
   // Kuruş hassasiyetinde karşılaştırma için
   const maxAmount = Math.floor(Math.max(remaining, 0) * 100) / 100;
 
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) {
-      setValue('');
-      setError(null);
-      setSaving(false);
-    }
-  }
+  useResetOnOpen(visible, () => {
+    setValue('');
+    setError(null);
+    setSaving(false);
+  });
 
   async function handleSave() {
     const parsed = parseAmount(value);

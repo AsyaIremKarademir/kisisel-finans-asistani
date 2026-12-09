@@ -176,7 +176,7 @@ export const PATTERNS = {
 export const DEFAULT_PATTERN = 'duz';
 
 // Arka plan rengine göre okunabilir yazı rengi (siyah veya beyaz) seçer.
-export function readableTextOn(hex) {
+function readableTextOn(hex) {
   const c = hex.replace('#', '');
   const r = parseInt(c.slice(0, 2), 16);
   const g = parseInt(c.slice(2, 4), 16);

@@ -6,6 +6,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import IconBadge from '../../components/IconBadge';
 import TextField from '../../components/TextField';
 import SectionHeader from '../../components/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
@@ -15,7 +16,7 @@ import { useBiometricSupport } from '../../hooks/useBiometricSupport';
 import { authenticateBiometric } from '../../services/biometricService';
 import { deleteSaving, listSavings } from '../../db/savingsRepository';
 import { formatDay, formatMoney, formatMonth } from '../../utils/money';
-import { radius, spacing } from '../../theme/themes';
+import { spacing } from '../../theme/themes';
 
 // Birikim bölümü: hesap şifresiyle açılır. Sekmeden çıkınca ya da uygulama
 // arka plana geçince yeniden kilitlenir.
@@ -202,9 +203,9 @@ function SavingsContent({ onLock }) {
               onPress={() => confirmRemove(item)}
               style={({ pressed }) => [styles.itemRow, { opacity: pressed ? 0.7 : 1 }]}
             >
-              <View style={[styles.itemIcon, { backgroundColor: `${colors.success}26` }]}>
+              <IconBadge backgroundColor={`${colors.success}26`}>
                 <Ionicons name="arrow-down-circle-outline" size={20} color={colors.success} />
-              </View>
+              </IconBadge>
               <View style={styles.flex}>
                 <Text style={[styles.itemTitle, { color: colors.text }]}>
                   {`${formatMonth(item.month)} kalanından`}
@@ -260,7 +261,6 @@ const styles = StyleSheet.create({
   cardLabel: { fontSize: 13, fontWeight: '600' },
   total: { fontSize: 36, fontWeight: '800', marginVertical: spacing.sm },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
-  itemIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { fontSize: 15, fontWeight: '600' },
   itemSub: { fontSize: 12, marginTop: 2 },
   itemAmount: { fontSize: 15, fontWeight: '700' },

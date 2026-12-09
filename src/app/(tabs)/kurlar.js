@@ -4,10 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import Divider from '../../components/Divider';
 import RateRow from '../../components/RateRow';
 import CurrencyConverter from '../../components/CurrencyConverter';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useRates } from '../../hooks/useRates';
+import { formatChangePct, formatRate } from '../../utils/money';
 import { radius, spacing } from '../../theme/themes';
 
 const TABS = [
@@ -71,7 +73,7 @@ export default function RatesScreen() {
               <Card key={h.key} style={styles.highlightCard}>
                 <Text style={[styles.hlLabel, { color: colors.textMuted }]}>{h.short}</Text>
                 <Text style={[styles.hlValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-                  ₺{h.sell.toLocaleString('tr-TR', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}
+                  {formatRate(h.sell, { digits: 2 })}
                 </Text>
                 {h.changePct !== null && h.changePct !== undefined ? (
                   <Text
@@ -81,8 +83,7 @@ export default function RatesScreen() {
                       fontWeight: '700',
                     }}
                   >
-                    {h.changePct >= 0 ? '▲' : '▼'} %
-                    {Math.abs(h.changePct).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+                    {`${h.changePct >= 0 ? '▲' : '▼'} %${formatChangePct(h.changePct)}`}
                   </Text>
                 ) : null}
               </Card>
@@ -112,9 +113,7 @@ export default function RatesScreen() {
             ) : (
               visible.map((item, i) => (
                 <View key={item.key}>
-                  {i > 0 ? (
-                    <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
-                  ) : null}
+                  {i > 0 ? <Divider /> : null}
                   <RateRow item={item} />
                 </View>
               ))

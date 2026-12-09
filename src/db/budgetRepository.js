@@ -5,7 +5,7 @@ import { getMonthSavedTotal } from './savingsRepository';
 
 // ---- Aylık gelir / bütçe ----
 
-export async function getMonthlyIncome(db, userId, month) {
+async function getMonthlyIncome(db, userId, month) {
   const row = await db.getFirstAsync('SELECT income FROM budgets WHERE user_id = ? AND month = ?', [
     userId,
     month,
@@ -14,7 +14,7 @@ export async function getMonthlyIncome(db, userId, month) {
 }
 
 // Bu ay için bütçe girilmemişse en son girilen ayın gelirini öner.
-export async function getLatestIncomeBefore(db, userId, month) {
+async function getLatestIncomeBefore(db, userId, month) {
   const row = await db.getFirstAsync(
     'SELECT income FROM budgets WHERE user_id = ? AND month < ? ORDER BY month DESC LIMIT 1',
     [userId, month]
@@ -82,7 +82,7 @@ function mapExpense(row) {
   };
 }
 
-export async function listExpenses(db, userId, month) {
+async function listExpenses(db, userId, month) {
   const rows = await db.getAllAsync(
     'SELECT * FROM expenses WHERE user_id = ? AND month = ? ORDER BY spent_on DESC, id DESC',
     [userId, month]

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
 import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../../components/AccountSheets';
 import Card from '../../components/Card';
+import Divider from '../../components/Divider';
 import Button from '../../components/Button';
 import ReminderSettings from '../../components/ReminderSettings';
 import BiometricSettings from '../../components/BiometricSettings';
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
             <Text style={{ color: colors.textMuted }}>{user?.email}</Text>
           </View>
         </View>
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Divider style={styles.divider} />
         <MenuItem icon="create-outline" label="Profili düzenle" onPress={() => setSheet('profile')} />
         <MenuItem icon="key-outline" label="Şifre değiştir" onPress={() => setSheet('password')} />
         <MenuItem icon="trash-outline" label="Hesabı sil" danger onPress={() => setSheet('delete')} />
@@ -110,7 +111,7 @@ const styles = StyleSheet.create({
   avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 22, fontWeight: '800' },
   name: { fontSize: 17, fontWeight: '700', marginBottom: 2 },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.md },
+  divider: { marginVertical: spacing.md },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
   menuLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
   sectionTitle: { fontSize: 17, fontWeight: '800' },

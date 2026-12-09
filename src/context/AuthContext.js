@@ -24,6 +24,12 @@ const BIOMETRIC_USER_KEY = 'biometric_user_id';
 
 const AuthContext = createContext(null);
 
+// "Beni hatırla" kayıtlarını (otomatik giriş ve son e-posta) cihazdan siler.
+async function forgetRememberedLogin() {
+  await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
+  await SecureStore.deleteItemAsync(LAST_EMAIL_KEY);
+}
+
 export function AuthProvider({ children }) {
   const db = useSQLiteContext();
   const [user, setUser] = useState(null);
@@ -88,8 +94,7 @@ export function AuthProvider({ children }) {
       await SecureStore.setItemAsync(LAST_EMAIL_KEY, loggedInUser.email);
       setLastEmail(loggedInUser.email);
     } else {
-      await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
-      await SecureStore.deleteItemAsync(LAST_EMAIL_KEY);
+      await forgetRememberedLogin();
       setLastEmail('');
     }
   }, []);
@@ -172,8 +177,7 @@ export function AuthProvider({ children }) {
     async (password) => {
       await deleteUser(db, user.id, password);
       await syncFixedExpenseReminders(db, null);
-      await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
-      await SecureStore.deleteItemAsync(LAST_EMAIL_KEY);
+      await forgetRememberedLogin();
       if (biometricUser?.id === user.id) {
         await SecureStore.deleteItemAsync(BIOMETRIC_USER_KEY);
         setBiometricUser(null);

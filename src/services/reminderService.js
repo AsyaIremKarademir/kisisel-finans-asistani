@@ -68,7 +68,7 @@ function whenText(daysBefore) {
 }
 
 // Önümüzdeki aylardaki ödeme günlerinden hatırlatma zamanlarını hesaplar.
-export function buildReminderSchedule(fixedExpenses, daysBefore, now = new Date()) {
+function buildReminderSchedule(fixedExpenses, daysBefore, now = new Date()) {
   const items = [];
   for (const expense of fixedExpenses) {
     if (!expense.dueDay) continue;
@@ -93,7 +93,7 @@ export function buildReminderSchedule(fixedExpenses, daysBefore, now = new Date(
   return items.slice(0, MAX_SCHEDULED);
 }
 
-export async function cancelAllReminders() {
+async function cancelAllReminders() {
   if (!remindersSupported) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
 }

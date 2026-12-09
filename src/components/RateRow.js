@@ -1,19 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import IconBadge from './IconBadge';
 import { useAppTheme } from '../context/ThemeContext';
-import { radius, spacing } from '../theme/themes';
+import { formatChangePct, formatRate } from '../utils/money';
+import { spacing } from '../theme/themes';
 
 const GOLD = '#E6B422';
-
-export function formatRate(value, { currency = 'TRY', digits } = {}) {
-  if (value === null || value === undefined) return '—';
-  const fractionDigits = digits ?? (value < 100 ? 4 : 2);
-  const formatted = value.toLocaleString('tr-TR', {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  });
-  return currency === 'USD' ? `$${formatted}` : `₺${formatted}`;
-}
 
 export default function RateRow({ item }) {
   const { colors } = useAppTheme();
@@ -29,13 +21,13 @@ export default function RateRow({ item }) {
 
   return (
     <View style={styles.row}>
-      <View style={[styles.badge, { backgroundColor: isGold ? `${GOLD}26` : colors.surfaceAlt }]}>
+      <IconBadge backgroundColor={isGold ? `${GOLD}26` : colors.surfaceAlt}>
         {isGold ? (
           <Ionicons name="diamond-outline" size={18} color={GOLD} />
         ) : (
           <Text style={styles.flag}>{item.flag}</Text>
         )}
-      </View>
+      </IconBadge>
 
       <View style={styles.flex}>
         <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>
@@ -54,7 +46,7 @@ export default function RateRow({ item }) {
           <View style={styles.changeRow}>
             <Ionicons name={changeIcon} size={12} color={changeColor} />
             <Text style={[styles.change, { color: changeColor }]}>
-              %{Math.abs(change).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+              %{formatChangePct(change)}
             </Text>
           </View>
         ) : null}
@@ -66,7 +58,6 @@ export default function RateRow({ item }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
-  badge: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   flag: { fontSize: 20 },
   label: { fontSize: 15, fontWeight: '600' },
   sub: { fontSize: 12, marginTop: 2 },

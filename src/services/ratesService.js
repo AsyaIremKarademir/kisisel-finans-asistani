@@ -9,9 +9,9 @@ const FALLBACK_GOLD_URL = 'https://api.gold-api.com/price/XAU';
 const GRAMS_PER_OUNCE = 31.1034768;
 
 // Ekranda gösterilecek kalemler ve sırası
-export const RATE_DEFS = [
-  { key: 'USD', label: 'Amerikan Doları', short: 'USD', group: 'doviz', icon: 'logo-usd', flag: '🇺🇸' },
-  { key: 'EUR', label: 'Euro', short: 'EUR', group: 'doviz', icon: 'logo-euro', flag: '🇪🇺' },
+const RATE_DEFS = [
+  { key: 'USD', label: 'Amerikan Doları', short: 'USD', group: 'doviz', flag: '🇺🇸' },
+  { key: 'EUR', label: 'Euro', short: 'EUR', group: 'doviz', flag: '🇪🇺' },
   { key: 'GBP', label: 'İngiliz Sterlini', short: 'GBP', group: 'doviz', flag: '🇬🇧' },
   { key: 'CHF', label: 'İsviçre Frangı', short: 'CHF', group: 'doviz', flag: '🇨🇭' },
   { key: 'JPY', label: 'Japon Yeni', short: 'JPY', group: 'doviz', flag: '🇯🇵' },
@@ -27,7 +27,7 @@ export const RATE_DEFS = [
 ];
 
 // "6.100,67" / "$3.728,25" / "%-0,03" → sayı
-export function parseTrNumber(text) {
+function parseTrNumber(text) {
   if (typeof text === 'number') return text;
   if (!text) return null;
   const cleaned = String(text).replace(/[^0-9,.-]/g, '').replace(/\./g, '').replace(',', '.');

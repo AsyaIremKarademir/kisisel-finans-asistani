@@ -7,6 +7,17 @@ function toPublicUser(row) {
   return { id: row.id, fullName: row.full_name, email: row.email, createdAt: row.created_at };
 }
 
+function normalizeEmail(email) {
+  return email.trim().toLowerCase();
+}
+
+// Kullanıcının kayıtlı şifresiyle karşılaştırır. Kullanıcı yoksa null döner.
+async function passwordMatches(db, userId, password) {
+  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
+  if (!row) return null;
+  return verifyPassword(password, row.salt, row.password_hash);
+}
+
 export async function findUserById(db, id) {
   const row = await db.getFirstAsync(
     'SELECT id, full_name, email, created_at FROM users WHERE id = ?',
@@ -16,7 +27,7 @@ export async function findUserById(db, id) {
 }
 
 export async function createUser(db, { fullName, email, password }) {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
 
   const existing = await db.getFirstAsync('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
   if (existing) {
@@ -40,9 +51,7 @@ export async function createUser(db, { fullName, email, password }) {
 }
 
 export async function authenticateUser(db, { email, password }) {
-  const row = await db.getFirstAsync('SELECT * FROM users WHERE email = ?', [
-    email.trim().toLowerCase(),
-  ]);
+  const row = await db.getFirstAsync('SELECT * FROM users WHERE email = ?', [normalizeEmail(email)]);
   if (!row) {
     throw new Error('E-posta veya şifre hatalı.');
   }
@@ -54,7 +63,7 @@ export async function authenticateUser(db, { email, password }) {
 }
 
 export async function updateProfile(db, userId, { fullName, email }) {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
   const taken = await db.getFirstAsync('SELECT id FROM users WHERE email = ? AND id != ?', [
     normalizedEmail,
     userId,
@@ -70,15 +79,13 @@ export async function updateProfile(db, userId, { fullName, email }) {
 
 // Hesap şifresini doğrular (ör. Birikim bölümünün kilidini açmak için).
 export async function checkUserPassword(db, userId, password) {
-  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
-  if (!row || !password) return false;
-  return verifyPassword(password, row.salt, row.password_hash);
+  if (!password) return false;
+  return (await passwordMatches(db, userId, password)) === true;
 }
 
 export async function changePassword(db, userId, { currentPassword, newPassword }) {
-  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
-  if (!row) throw new Error('Kullanıcı bulunamadı.');
-  const ok = await verifyPassword(currentPassword, row.salt, row.password_hash);
+  const ok = await passwordMatches(db, userId, currentPassword);
+  if (ok === null) throw new Error('Kullanıcı bulunamadı.');
   if (!ok) throw new Error('Mevcut şifre hatalı.');
   const salt = generateSalt();
   const passwordHash = await hashPassword(newPassword, salt);
@@ -87,9 +94,8 @@ export async function changePassword(db, userId, { currentPassword, newPassword 
 
 // Kullanıcıyı ve ona ait tüm verileri siler (tablolar ON DELETE CASCADE ile bağlı).
 export async function deleteUser(db, userId, password) {
-  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
-  if (!row) return;
-  const ok = await verifyPassword(password, row.salt, row.password_hash);
+  const ok = await passwordMatches(db, userId, password);
+  if (ok === null) return;
   if (!ok) throw new Error('Şifre hatalı.');
   await db.runAsync('DELETE FROM users WHERE id = ?', [userId]);
 }

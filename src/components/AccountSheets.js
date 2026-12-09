@@ -5,6 +5,7 @@ import TextField from './TextField';
 import Button from './Button';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 import { validateEmail, validateFullName, validatePassword } from '../utils/validation';
 import { spacing } from '../theme/themes';
 
@@ -14,17 +15,14 @@ export function ProfileSheet({ visible, onClose }) {
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [wasVisible, setWasVisible] = useState(false);
 
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible && user) {
-      setFullName(user.fullName);
-      setEmail(user.email);
-      setErrors({});
-      setSaving(false);
-    }
-  }
+  useResetOnOpen(visible, () => {
+    if (!user) return;
+    setFullName(user.fullName);
+    setEmail(user.email);
+    setErrors({});
+    setSaving(false);
+  });
 
   async function handleSave() {
     const next = { fullName: validateFullName(fullName), email: validateEmail(email) };
@@ -70,18 +68,14 @@ export function PasswordSheet({ visible, onClose }) {
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [wasVisible, setWasVisible] = useState(false);
 
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) {
-      setCurrent('');
-      setNext('');
-      setConfirm('');
-      setErrors({});
-      setSaving(false);
-    }
-  }
+  useResetOnOpen(visible, () => {
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setErrors({});
+    setSaving(false);
+  });
 
   async function handleSave() {
     const nextErrors = {
@@ -142,16 +136,12 @@ export function DeleteAccountSheet({ visible, onClose }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [wasVisible, setWasVisible] = useState(false);
 
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) {
-      setPassword('');
-      setError(null);
-      setDeleting(false);
-    }
-  }
+  useResetOnOpen(visible, () => {
+    setPassword('');
+    setError(null);
+    setDeleting(false);
+  });
 
   function handleDelete() {
     if (!password) {

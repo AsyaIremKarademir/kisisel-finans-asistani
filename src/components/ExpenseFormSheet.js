@@ -5,6 +5,7 @@ import TextField from './TextField';
 import Button from './Button';
 import CategoryPicker from './CategoryPicker';
 import { useAppTheme } from '../context/ThemeContext';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 import { amountToInput, currentMonthKey, daysInMonth, formatAmountInput, formatMonth, parseAmount } from '../utils/money';
 import { spacing } from '../theme/themes';
 
@@ -20,31 +21,27 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, onSubm
   const [day, setDay] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [wasVisible, setWasVisible] = useState(false);
 
   // Form her açıldığında alanlar sıfırlanır / düzenlenen kayıtla doldurulur.
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) {
-      setErrors({});
-      setSaving(false);
-      if (initial) {
-        setName(isFixed ? initial.name : initial.title);
-        setAmount(amountToInput(initial.amount));
-        setCategory(initial.category);
-        setDay(
-          isFixed
-            ? initial.dueDay ? String(initial.dueDay) : ''
-            : String(Number(initial.spentOn.slice(8, 10)))
-        );
-      } else {
-        setName('');
-        setAmount('');
-        setCategory(isFixed ? 'fatura' : 'market');
-        setDay(isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate()));
-      }
+  useResetOnOpen(visible, () => {
+    setErrors({});
+    setSaving(false);
+    if (initial) {
+      setName(isFixed ? initial.name : initial.title);
+      setAmount(amountToInput(initial.amount));
+      setCategory(initial.category);
+      setDay(
+        isFixed
+          ? initial.dueDay ? String(initial.dueDay) : ''
+          : String(Number(initial.spentOn.slice(8, 10)))
+      );
+    } else {
+      setName('');
+      setAmount('');
+      setCategory(isFixed ? 'fatura' : 'market');
+      setDay(isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate()));
     }
-  }
+  });
 
   const maxDay = isFixed ? 31 : daysInMonth(month);
 

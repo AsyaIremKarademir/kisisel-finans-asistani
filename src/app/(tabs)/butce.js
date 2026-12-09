@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
+import Divider from '../../components/Divider';
+import IconBadge from '../../components/IconBadge';
 import MonthSwitcher from '../../components/MonthSwitcher';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
@@ -21,7 +23,7 @@ import {
 } from '../../db/budgetRepository';
 import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
-import { radius, spacing } from '../../theme/themes';
+import { spacing } from '../../theme/themes';
 
 export default function BudgetScreen() {
   const { colors } = useAppTheme();
@@ -80,9 +82,9 @@ export default function BudgetScreen() {
               <Text style={[styles.incomeEmpty, { color: colors.primary }]}>Bu ay için bütçe gir</Text>
             )}
           </View>
-          <View style={[styles.editBadge, { backgroundColor: colors.surfaceAlt }]}>
+          <IconBadge backgroundColor={colors.surfaceAlt}>
             <Ionicons name="create-outline" size={20} color={colors.primary} />
-          </View>
+          </IconBadge>
         </Card>
       </Pressable>
 
@@ -163,11 +165,6 @@ export default function BudgetScreen() {
   );
 }
 
-function Divider() {
-  const { colors } = useAppTheme();
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />;
-}
-
 function EmptyText({ text }) {
   const { colors } = useAppTheme();
   return <Text style={[styles.empty, { color: colors.textMuted }]}>{text}</Text>;
@@ -181,6 +178,5 @@ const styles = StyleSheet.create({
   cardLabel: { fontSize: 13, fontWeight: '600', marginBottom: 4 },
   incomeValue: { fontSize: 26, fontWeight: '800' },
   incomeEmpty: { fontSize: 18, fontWeight: '700' },
-  editBadge: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   empty: { paddingVertical: spacing.sm, lineHeight: 20 },
 });

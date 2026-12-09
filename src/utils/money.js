@@ -11,6 +11,22 @@ export function formatMoney(value) {
   return currencyFormatter.format(Number.isFinite(value) ? value : 0);
 }
 
+// Kur değeri: küçük değerlerde 4, büyüklerde 2 ondalık. currency 'USD' ise $ ile gösterilir.
+export function formatRate(value, { currency = 'TRY', digits } = {}) {
+  if (value === null || value === undefined) return '—';
+  const fractionDigits = digits ?? (value < 100 ? 4 : 2);
+  const formatted = value.toLocaleString('tr-TR', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+  return currency === 'USD' ? `$${formatted}` : `₺${formatted}`;
+}
+
+// Günlük değişim yüzdesinin mutlak değeri: -0.534 → "0,53"
+export function formatChangePct(value) {
+  return Math.abs(value).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+}
+
 // "1.250,50" / "1250.50" / "1250" gibi girişleri sayıya çevirir. Geçersizse null döner.
 export function parseAmount(text) {
   if (text === null || text === undefined) return null;
@@ -74,10 +90,6 @@ function pad(n) {
 
 export function currentMonthKey(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-}
-
-export function todayKey(date = new Date()) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function shiftMonth(monthKey, delta) {
