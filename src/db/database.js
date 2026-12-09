@@ -75,6 +75,12 @@ const MIGRATIONS = [
   `
   ALTER TABLE user_settings ADD COLUMN accent TEXT;
   `,
+
+  // 5: Sabit gider hatırlatma bildirimleri
+  `
+  ALTER TABLE user_settings ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE user_settings ADD COLUMN reminder_days_before INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).

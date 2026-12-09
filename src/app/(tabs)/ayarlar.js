@@ -5,6 +5,7 @@ import Screen from '../../components/Screen';
 import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../../components/AccountSheets';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import ReminderSettings from '../../components/ReminderSettings';
 import { AccentPicker, PatternPicker, ThemeGrid } from '../../components/AppearancePicker';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -47,6 +48,10 @@ export default function SettingsScreen() {
         <MenuItem icon="key-outline" label="Şifre değiştir" onPress={() => setSheet('password')} />
         <MenuItem icon="trash-outline" label="Hesabı sil" danger onPress={() => setSheet('delete')} />
       </Card>
+
+      <Section title="Bildirimler" subtitle="Kira, fatura gibi sabit giderler için hatırlatma">
+        <ReminderSettings />
+      </Section>
 
       <Section title="Tema" subtitle="Uygulamanın genel renkleri">
         <ThemeGrid />

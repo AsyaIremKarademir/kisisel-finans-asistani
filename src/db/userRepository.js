@@ -101,3 +101,26 @@ export async function updateUserSettings(db, userId, { theme, pattern, accent })
     [userId, theme, pattern, accent ?? null]
   );
 }
+
+// ---- Sabit gider hatırlatmaları ----
+
+export async function getReminderSettings(db, userId) {
+  const row = await db.getFirstAsync(
+    'SELECT reminders_enabled, reminder_days_before FROM user_settings WHERE user_id = ?',
+    [userId]
+  );
+  return {
+    enabled: row?.reminders_enabled === 1,
+    daysBefore: row?.reminder_days_before ?? 1,
+  };
+}
+
+export async function updateReminderSettings(db, userId, { enabled, daysBefore }) {
+  await db.runAsync(
+    `INSERT INTO user_settings (user_id, reminders_enabled, reminder_days_before) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       reminders_enabled = excluded.reminders_enabled,
+       reminder_days_before = excluded.reminder_days_before`,
+    [userId, enabled ? 1 : 0, daysBefore]
+  );
+}

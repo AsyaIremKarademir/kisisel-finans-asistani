@@ -19,6 +19,7 @@ import {
   updateExpense,
   updateFixedExpense,
 } from '../../db/budgetRepository';
+import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
 import { radius, spacing } from '../../theme/themes';
 
@@ -44,6 +45,7 @@ export default function BudgetScreen() {
     if (mode === 'fixed') {
       if (item) await updateFixedExpense(db, userId, item.id, data);
       else await addFixedExpense(db, userId, data);
+      syncFixedExpenseReminders(db, userId);
     } else if (item) {
       await updateExpense(db, userId, item.id, data);
     } else {
@@ -53,8 +55,12 @@ export default function BudgetScreen() {
   }
 
   async function handleDelete(id) {
-    if (form.mode === 'fixed') await deleteFixedExpense(db, userId, id);
-    else await deleteExpense(db, userId, id);
+    if (form.mode === 'fixed') {
+      await deleteFixedExpense(db, userId, id);
+      syncFixedExpenseReminders(db, userId);
+    } else {
+      await deleteExpense(db, userId, id);
+    }
     await reload();
   }
 

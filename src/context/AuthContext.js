@@ -9,6 +9,7 @@ import {
   findUserById,
   updateProfile,
 } from '../db/userRepository';
+import { syncFixedExpenseReminders } from '../services/reminderService';
 
 // "Beni hatırla" seçilirse kullanıcının kimliği cihazın güvenli deposunda
 // (iOS Keychain / Android Keystore) tutulur ve uygulama açılınca otomatik giriş yapılır.
@@ -82,8 +83,10 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
+    // Çıkış yapan kullanıcının hatırlatmaları cihazda kalmasın
+    await syncFixedExpenseReminders(db, null);
     setUser(null);
-  }, []);
+  }, [db]);
 
   const saveProfile = useCallback(
     async ({ fullName, email }) => {
@@ -104,6 +107,7 @@ export function AuthProvider({ children }) {
   const removeAccount = useCallback(
     async (password) => {
       await deleteUser(db, user.id, password);
+      await syncFixedExpenseReminders(db, null);
       await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
       await SecureStore.deleteItemAsync(LAST_EMAIL_KEY);
       setLastEmail('');

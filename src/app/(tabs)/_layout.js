@@ -1,10 +1,29 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useAppTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { syncFixedExpenseReminders } from '../../services/reminderService';
 
 // Alt sekme çubuğu: Özet, Bütçe, Kurlar, Ayarlar.
 export default function TabsLayout() {
   const { colors } = useAppTheme();
+  const db = useSQLiteContext();
+  const { user } = useAuth();
+  const userId = user?.id;
+
+  // Sabit gider hatırlatmalarını giriş yapınca ve uygulama her öne geldiğinde
+  // yeniden kur; böylece planlanan bildirimler önümüzdeki aylara kayar.
+  useEffect(() => {
+    if (!userId) return undefined;
+    syncFixedExpenseReminders(db, userId);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncFixedExpenseReminders(db, userId);
+    });
+    return () => sub.remove();
+  }, [db, userId]);
 
   return (
     <Tabs
