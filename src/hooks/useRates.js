@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useFocusEffect } from 'expo-router';
 import { fetchRates } from '../services/ratesService';
 import { getCachedRates, saveRates } from '../db/ratesRepository';
 
-// Önce önbellekteki kurları gösterir, ardından internetten günceller.
+// Önce önbellekteki kurları gösterir; ekran her odaklandığında internetten günceller.
 export function useRates() {
   const db = useSQLiteContext();
   const [rates, setRates] = useState(null);
@@ -38,12 +39,18 @@ export function useRates() {
         setRates(cached);
         setLoading(false);
       }
-      refresh({ silent: true });
     });
     return () => {
       cancelled = true;
     };
-  }, [db, refresh]);
+  }, [db]);
+
+  // Sekmeler açık kaldığı için yalnızca ilk açılışta değil, sekmeye her dönüldüğünde yenilenir.
+  useFocusEffect(
+    useCallback(() => {
+      refresh({ silent: true });
+    }, [refresh])
+  );
 
   return { rates, loading, refreshing, error, refresh };
 }

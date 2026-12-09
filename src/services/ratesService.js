@@ -38,8 +38,16 @@ function parseTrNumber(text) {
 async function fetchJson(url, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Truncgil yanıtı 10 yıllık Cache-Control ile geliyor; React Native'in HTTP önbelleği
+  // aynı URL için eski yanıtı döndürmesin diye her istekte benzersiz bir parametre eklenir.
+  const separator = url.includes('?') ? '&' : '?';
+  const freshUrl = `${url}${separator}_=${Date.now()}`;
   try {
-    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    const res = await fetch(freshUrl, {
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } finally {
