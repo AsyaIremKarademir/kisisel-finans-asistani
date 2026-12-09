@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet, Text } from 'react-native';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
@@ -12,13 +12,17 @@ export default function IncomeFormSheet({ visible, month, currentIncome, suggest
   const [value, setValue] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return;
-    setError(null);
-    setSaving(false);
-    setValue(amountToInput(currentIncome ?? suggestedIncome));
-  }, [visible, currentIncome, suggestedIncome]);
+  // Form her açıldığında mevcut (ya da önerilen) bütçeyle doldurulur.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setError(null);
+      setSaving(false);
+      setValue(amountToInput(currentIncome ?? suggestedIncome));
+    }
+  }
 
   async function handleSave() {
     const parsed = parseAmount(value);

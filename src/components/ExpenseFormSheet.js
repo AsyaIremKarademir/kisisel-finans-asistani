@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
@@ -20,27 +20,31 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, onSubm
   const [day, setDay] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return;
-    setErrors({});
-    setSaving(false);
-    if (initial) {
-      setName(isFixed ? initial.name : initial.title);
-      setAmount(amountToInput(initial.amount));
-      setCategory(initial.category);
-      setDay(
-        isFixed
-          ? initial.dueDay ? String(initial.dueDay) : ''
-          : String(Number(initial.spentOn.slice(8, 10)))
-      );
-    } else {
-      setName('');
-      setAmount('');
-      setCategory(isFixed ? 'fatura' : 'market');
-      setDay(isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate()));
+  // Form her açıldığında alanlar sıfırlanır / düzenlenen kayıtla doldurulur.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setErrors({});
+      setSaving(false);
+      if (initial) {
+        setName(isFixed ? initial.name : initial.title);
+        setAmount(amountToInput(initial.amount));
+        setCategory(initial.category);
+        setDay(
+          isFixed
+            ? initial.dueDay ? String(initial.dueDay) : ''
+            : String(Number(initial.spentOn.slice(8, 10)))
+        );
+      } else {
+        setName('');
+        setAmount('');
+        setCategory(isFixed ? 'fatura' : 'market');
+        setDay(isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate()));
+      }
     }
-  }, [visible, initial, isFixed, month]);
+  }
 
   const maxDay = isFixed ? 31 : daysInMonth(month);
 

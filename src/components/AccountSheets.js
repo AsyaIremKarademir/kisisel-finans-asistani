@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet, Text } from 'react-native';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
@@ -14,14 +14,17 @@ export function ProfileSheet({ visible, onClose }) {
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible || !user) return;
-    setFullName(user.fullName);
-    setEmail(user.email);
-    setErrors({});
-    setSaving(false);
-  }, [visible, user]);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible && user) {
+      setFullName(user.fullName);
+      setEmail(user.email);
+      setErrors({});
+      setSaving(false);
+    }
+  }
 
   async function handleSave() {
     const next = { fullName: validateFullName(fullName), email: validateEmail(email) };
@@ -67,15 +70,18 @@ export function PasswordSheet({ visible, onClose }) {
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return;
-    setCurrent('');
-    setNext('');
-    setConfirm('');
-    setErrors({});
-    setSaving(false);
-  }, [visible]);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setCurrent('');
+      setNext('');
+      setConfirm('');
+      setErrors({});
+      setSaving(false);
+    }
+  }
 
   async function handleSave() {
     const nextErrors = {
@@ -136,13 +142,16 @@ export function DeleteAccountSheet({ visible, onClose }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return;
-    setPassword('');
-    setError(null);
-    setDeleting(false);
-  }, [visible]);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setPassword('');
+      setError(null);
+      setDeleting(false);
+    }
+  }
 
   function handleDelete() {
     if (!password) {

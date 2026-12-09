@@ -12,13 +12,14 @@ export default function DonutChart({ data, size = 170, strokeWidth = 22, centerL
   const circumference = 2 * Math.PI * r;
   const gap = data.length > 1 ? 2 : 0;
 
-  let offset = 0;
-  const segments = data.map((d) => {
+  // Her dilim, kendinden önceki dilimlerin toplam uzunluğu kadar kaydırılarak çizilir.
+  const segments = data.reduce((acc, d) => {
     const length = total > 0 ? (d.total / total) * circumference : 0;
-    const seg = { ...d, length: Math.max(length - gap, 0), offset };
-    offset += length;
-    return seg;
-  });
+    const prev = acc[acc.length - 1];
+    const offset = prev ? prev.offset + prev.fullLength : 0;
+    acc.push({ ...d, fullLength: length, length: Math.max(length - gap, 0), offset });
+    return acc;
+  }, []);
 
   return (
     <View style={styles.row}>

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAuth } from '../context/AuthContext';
 import { getMonthlyHistory, getMonthSummary } from '../db/budgetRepository';
 import { shiftMonth } from '../utils/money';
 
-// Seçili ayın bütçe özetini yükler; ekran her odaklandığında ve ay değiştiğinde yeniler.
+// Seçili ayın bütçe özetini yükler; ekran her odaklandığında ve ay değiştiğinde yeniler
+// (useFocusEffect, ekran odaktayken reload değişince de yeniden çalışır).
 // historyMonths > 0 ise grafik için son N ayın gelir/gider geçmişini de getirir.
 export function useMonthSummary(month, { historyMonths = 0 } = {}) {
   const db = useSQLiteContext();
@@ -32,10 +33,6 @@ export function useMonthSummary(month, { historyMonths = 0 } = {}) {
       setLoading(false);
     }
   }, [db, user, month, historyMonths]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   useFocusEffect(
     useCallback(() => {
