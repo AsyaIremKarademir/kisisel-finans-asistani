@@ -15,7 +15,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useMonthSummary } from '../../hooks/useMonthSummary';
 import { addSaving } from '../../db/savingsRepository';
-import { getCategory } from '../../constants/categories';
+import { categoryTotals } from '../../utils/summaryStats';
+import { shareMonthlyReport } from '../../services/reportService';
 import { currentMonthKey, daysInMonth, formatMoney, formatMonth } from '../../utils/money';
 import { spacing } from '../../theme/themes';
 
@@ -25,17 +26,6 @@ function greeting() {
   if (hour < 12) return 'Günaydın';
   if (hour < 18) return 'İyi günler';
   return 'İyi akşamlar';
-}
-
-// Kategori bazında toplamlar (sabit + tek seferlik)
-function categoryTotals(summary) {
-  const totals = {};
-  [...summary.fixed, ...summary.expenses].forEach((item) => {
-    totals[item.category] = (totals[item.category] ?? 0) + item.amount;
-  });
-  return Object.entries(totals)
-    .map(([key, total]) => ({ ...getCategory(key), total }))
-    .sort((a, b) => b.total - a.total);
 }
 
 // Bu ay henüz ödeme günü gelmemiş sabit giderler
@@ -74,6 +64,7 @@ export default function HomeScreen() {
           summary={summary}
           history={history}
           month={month}
+          fullName={user?.fullName}
           onSave={async (amount) => {
             await addSaving(db, userId, month, amount);
             await reload();
@@ -85,9 +76,21 @@ export default function HomeScreen() {
   );
 }
 
-function SummaryContent({ summary, history, month, onSave }) {
+function SummaryContent({ summary, history, month, fullName, onSave }) {
   const { colors } = useAppTheme();
   const [saveOpen, setSaveOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  async function handleShareReport() {
+    setSharing(true);
+    try {
+      await shareMonthlyReport(summary, { fullName });
+    } catch (e) {
+      Alert.alert('Rapor paylaşılamadı', e?.message ?? 'Bir hata oluştu, lütfen tekrar dene.');
+    } finally {
+      setSharing(false);
+    }
+  }
   const spentRatio = summary.income > 0 ? summary.spentTotal / summary.income : 1;
   const isOver = summary.remaining < 0;
   const barColor = isOver ? colors.danger : spentRatio > 0.8 ? colors.warning : colors.success;
@@ -210,6 +213,23 @@ function SummaryContent({ summary, history, month, onSave }) {
           </Card>
         </>
       ) : null}
+
+      <Card>
+        <View style={styles.row}>
+          <Ionicons name="document-text-outline" size={22} color={colors.primary} />
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Aylık rapor</Text>
+        </View>
+        <Text style={[styles.muted, { color: colors.textMuted }]}>
+          {`${formatMonth(month)} özetini PDF olarak oluştur; WhatsApp, e-posta veya Drive ile paylaş.`}
+        </Text>
+        <Button
+          title="Raporu paylaş (PDF)"
+          variant="secondary"
+          loading={sharing}
+          onPress={handleShareReport}
+          style={styles.cta}
+        />
+      </Card>
     </>
   );
 }
