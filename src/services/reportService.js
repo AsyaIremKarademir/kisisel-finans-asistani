@@ -1,5 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import { getCategory } from '../constants/categories';
 import { categoryTotals } from '../utils/summaryStats';
 import { formatDay, formatMoney, formatMonth } from '../utils/money';
@@ -149,12 +150,22 @@ export async function shareMonthlyReport(summary, { fullName } = {}) {
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('Bu cihazda paylaşım desteklenmiyor.');
   }
-  const { uri } = await Print.printToFileAsync({
+  // expo-print PDF'i paylaşım modülünün okuyamadığı bir klasöre yazabiliyor (Expo Go'da
+  // "Not allowed to read file under given URL" hatası). Bu yüzden PDF içeriği base64 olarak
+  // alınıp uygulamanın kendi önbellek klasörüne anlamlı bir adla yazılır ve oradan paylaşılır.
+  const { base64 } = await Print.printToFileAsync({
     html: buildReportHtml(summary, { fullName }),
     width: A4_WIDTH,
     height: A4_HEIGHT,
+    base64: true,
   });
-  await Sharing.shareAsync(uri, {
+  if (!base64) throw new Error('PDF oluşturulamadı.');
+
+  const report = new File(Paths.cache, `Butce-Raporu-${summary.month}.pdf`);
+  if (report.exists) report.delete();
+  await report.write(base64, { encoding: 'base64' });
+
+  await Sharing.shareAsync(report.uri, {
     mimeType: 'application/pdf',
     UTI: 'com.adobe.pdf',
     dialogTitle: `${formatMonth(summary.month)} bütçe raporu`,
