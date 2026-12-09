@@ -1,6 +1,8 @@
 // Bütçe, sabit gider ve harcama tablolarıyla ilgili veritabanı işlemleri.
 // "month" alanı her zaman "YYYY-AA" biçimindedir (ör. 2026-12).
 
+import { getMonthSavedTotal } from './savingsRepository';
+
 // ---- Aylık gelir / bütçe ----
 
 export async function getMonthlyIncome(db, userId, month) {
@@ -144,11 +146,12 @@ export async function getMonthlyHistory(db, userId, months) {
 // ---- Özet ----
 
 export async function getMonthSummary(db, userId, month) {
-  const [income, suggestedIncome, fixed, expenses] = await Promise.all([
+  const [income, suggestedIncome, fixed, expenses, savedTotal] = await Promise.all([
     getMonthlyIncome(db, userId, month),
     getLatestIncomeBefore(db, userId, month),
     listFixedExpenses(db, userId),
     listExpenses(db, userId, month),
+    getMonthSavedTotal(db, userId, month),
   ]);
 
   const fixedTotal = fixed.reduce((sum, f) => sum + f.amount, 0);
@@ -166,6 +169,8 @@ export async function getMonthSummary(db, userId, month) {
     fixedTotal,
     expenseTotal,
     spentTotal: fixedTotal + expenseTotal,
-    remaining: effectiveIncome - fixedTotal - expenseTotal,
+    // Birikime ayrılan para harcama sayılmaz ama kalan paradan düşülür.
+    savedTotal,
+    remaining: effectiveIncome - fixedTotal - expenseTotal - savedTotal,
   };
 }

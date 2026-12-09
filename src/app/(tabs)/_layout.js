@@ -7,7 +7,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { syncFixedExpenseReminders } from '../../services/reminderService';
 
-// Alt sekme çubuğu: Özet, Bütçe, Kurlar, Ayarlar.
+// Alt sekme çubuğu: Özet, Bütçe, Birikim, Kurlar, Ayarlar.
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   const db = useSQLiteContext();
@@ -48,6 +48,15 @@ export default function TabsLayout() {
         options={{
           title: 'Bütçe',
           tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="birikim"
+        options={{
+          title: 'Birikim',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="lock-closed-outline" size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen

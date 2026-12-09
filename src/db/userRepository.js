@@ -68,6 +68,13 @@ export async function updateProfile(db, userId, { fullName, email }) {
   return findUserById(db, userId);
 }
 
+// Hesap şifresini doğrular (ör. Birikim bölümünün kilidini açmak için).
+export async function checkUserPassword(db, userId, password) {
+  const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
+  if (!row || !password) return false;
+  return verifyPassword(password, row.salt, row.password_hash);
+}
+
 export async function changePassword(db, userId, { currentPassword, newPassword }) {
   const row = await db.getFirstAsync('SELECT salt, password_hash FROM users WHERE id = ?', [userId]);
   if (!row) throw new Error('Kullanıcı bulunamadı.');

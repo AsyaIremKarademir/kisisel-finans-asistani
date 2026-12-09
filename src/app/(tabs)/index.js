@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import Screen from '../../components/Screen';
@@ -7,11 +8,13 @@ import Button from '../../components/Button';
 import ProgressBar from '../../components/ProgressBar';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
+import SaveRemainingSheet from '../../components/SaveRemainingSheet';
 import DonutChart from '../../components/charts/DonutChart';
 import MonthlyBarChart from '../../components/charts/MonthlyBarChart';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useMonthSummary } from '../../hooks/useMonthSummary';
+import { addSaving } from '../../db/savingsRepository';
 import { getCategory } from '../../constants/categories';
 import { currentMonthKey, daysInMonth, formatMoney, formatMonth } from '../../utils/money';
 import { spacing } from '../../theme/themes';
@@ -45,7 +48,7 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { colors } = useAppTheme();
   const month = currentMonthKey();
-  const { summary, history, loading } = useMonthSummary(month, { historyMonths: 6 });
+  const { summary, history, loading, reload, db, userId } = useMonthSummary(month, { historyMonths: 6 });
   const firstName = user?.fullName?.split(' ')[0] ?? '';
 
   return (
@@ -67,14 +70,24 @@ export default function HomeScreen() {
           <Button title="Bütçeye git" onPress={() => router.navigate('/butce')} style={styles.cta} />
         </Card>
       ) : (
-        <SummaryContent summary={summary} history={history} month={month} />
+        <SummaryContent
+          summary={summary}
+          history={history}
+          month={month}
+          onSave={async (amount) => {
+            await addSaving(db, userId, month, amount);
+            await reload();
+            Alert.alert('Birikime ayrıldı', `${formatMoney(amount)} Birikim bölümüne aktarıldı.`);
+          }}
+        />
       )}
     </Screen>
   );
 }
 
-function SummaryContent({ summary, history, month }) {
+function SummaryContent({ summary, history, month, onSave }) {
   const { colors } = useAppTheme();
+  const [saveOpen, setSaveOpen] = useState(false);
   const spentRatio = summary.income > 0 ? summary.spentTotal / summary.income : 1;
   const isOver = summary.remaining < 0;
   const barColor = isOver ? colors.danger : spentRatio > 0.8 ? colors.warning : colors.success;
@@ -95,7 +108,7 @@ function SummaryContent({ summary, history, month }) {
         </Text>
         <ProgressBar ratio={spentRatio} color={barColor} />
         <Text style={[styles.muted, styles.ratioText, { color: colors.textMuted }]}>
-          Bütçenin %{Math.round(Math.min(spentRatio, 9.99) * 100)}'i kullanıldı
+          {`Bütçenin %${Math.round(Math.min(spentRatio, 9.99) * 100)}'i kullanıldı`}
         </Text>
 
         <View style={styles.statsRow}>
@@ -103,7 +116,28 @@ function SummaryContent({ summary, history, month }) {
           <Stat label="Sabit" value={summary.fixedTotal} />
           <Stat label="Harcama" value={summary.expenseTotal} />
         </View>
+
+        {summary.savedTotal > 0 ? (
+          <View style={[styles.row, styles.savedRow]}>
+            <Ionicons name="lock-closed-outline" size={14} color={colors.success} />
+            <Text style={[styles.savedText, { color: colors.textMuted }]}>
+              {`Bu ay birikime ayrılan: ${formatMoney(summary.savedTotal)}`}
+            </Text>
+          </View>
+        ) : null}
+
+        {summary.remaining > 0 ? (
+          <Button title="Kalan parayı ayır" onPress={() => setSaveOpen(true)} style={styles.cta} />
+        ) : null}
       </Card>
+
+      <SaveRemainingSheet
+        visible={saveOpen}
+        month={month}
+        remaining={summary.remaining}
+        onSubmit={onSave}
+        onClose={() => setSaveOpen(false)}
+      />
 
       <Card>
         <View style={styles.row}>
@@ -208,6 +242,8 @@ const styles = StyleSheet.create({
   stat: { flex: 1 },
   statLabel: { fontSize: 12, marginBottom: 2 },
   statValue: { fontSize: 14, fontWeight: '700' },
+  savedRow: { marginTop: spacing.md, marginBottom: 0 },
+  savedText: { fontSize: 13 },
   catList: { marginTop: spacing.lg },
   catRow: { marginBottom: spacing.md },
   catHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },

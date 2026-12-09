@@ -81,10 +81,24 @@ const MIGRATIONS = [
   ALTER TABLE user_settings ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE user_settings ADD COLUMN reminder_days_before INTEGER NOT NULL DEFAULT 1;
   `,
+
+  // 6: Kalan paradan birikime ayrılan tutarlar
+  `
+  CREATE TABLE IF NOT EXISTS savings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    month TEXT NOT NULL,
+    amount REAL NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_savings_user_month ON savings (user_id, month);
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).
-const APP_TABLES = ['expenses', 'fixed_expenses', 'budgets', 'user_settings', 'rates_cache', 'users'];
+const APP_TABLES = ['savings', 'expenses', 'fixed_expenses', 'budgets', 'user_settings', 'rates_cache', 'users'];
 
 // Cihazda eski/uyumsuz bir şemayla oluşmuş finans.db varsa (ör. users tablosunda
 // email sütunu yoksa) CREATE TABLE IF NOT EXISTS tabloyu düzeltmez ve user_version
