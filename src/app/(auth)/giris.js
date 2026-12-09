@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import Screen from '../../components/Screen';
 import TextField from '../../components/TextField';
@@ -8,13 +9,17 @@ import Checkbox from '../../components/Checkbox';
 import AuthHeader from '../../components/AuthHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { useBiometricSupport } from '../../hooks/useBiometricSupport';
 import { validateEmail } from '../../utils/validation';
 import { spacing } from '../../theme/themes';
 
 export default function LoginScreen() {
-  const { login, lastEmail } = useAuth();
+  const { login, lastEmail, biometricUser, loginWithBiometric } = useAuth();
   const { colors } = useAppTheme();
   const passwordRef = useRef(null);
+  const support = useBiometricSupport();
+  const canUseBiometric = Boolean(biometricUser && support?.available);
+  const autoPrompted = useRef(false);
 
   const [email, setEmail] = useState(lastEmail);
   const [password, setPassword] = useState('');
@@ -22,6 +27,22 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Parmak izi açıksa giriş ekranı açılınca doğrulama penceresini bir kez kendiliğinden göster.
+  useEffect(() => {
+    if (!canUseBiometric || autoPrompted.current) return;
+    autoPrompted.current = true;
+    loginWithBiometric().catch((e) => setFormError(e.message));
+  }, [canUseBiometric, loginWithBiometric]);
+
+  async function handleBiometricLogin() {
+    setFormError('');
+    try {
+      await loginWithBiometric();
+    } catch (e) {
+      setFormError(e.message);
+    }
+  }
 
   async function handleLogin() {
     const nextErrors = {
@@ -84,6 +105,25 @@ export default function LoginScreen() {
 
       <Button title="Giriş Yap" onPress={handleLogin} loading={submitting} />
 
+      {canUseBiometric ? (
+        <Pressable
+          onPress={handleBiometricLogin}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.bioButton,
+            { borderColor: colors.border, backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Ionicons name={support.icon} size={26} color={colors.primary} />
+          <View style={styles.bioText}>
+            <Text style={[styles.bioTitle, { color: colors.text }]}>{`${support.label} ile giriş yap`}</Text>
+            <Text style={{ color: colors.textMuted }} numberOfLines={1}>
+              {biometricUser.email}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+
       <View style={styles.footer}>
         <Text style={{ color: colors.textMuted }}>Hesabın yok mu? </Text>
         <Link href="/kayit" replace>
@@ -99,4 +139,15 @@ const styles = StyleSheet.create({
   formError: { textAlign: 'center', marginBottom: spacing.md, fontWeight: '600' },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.lg },
   link: { fontWeight: '700' },
+  bioButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  bioText: { flex: 1 },
+  bioTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
 });

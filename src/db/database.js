@@ -95,6 +95,11 @@ const MIGRATIONS = [
 
   CREATE INDEX IF NOT EXISTS idx_savings_user_month ON savings (user_id, month);
   `,
+
+  // 7: Parmak izi / Face ID ile giriş ve birikim kilidi
+  `
+  ALTER TABLE user_settings ADD COLUMN biometric_enabled INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).

@@ -6,6 +6,7 @@ import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../../component
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import ReminderSettings from '../../components/ReminderSettings';
+import BiometricSettings from '../../components/BiometricSettings';
 import { AccentPicker, PatternPicker, ThemeGrid } from '../../components/AppearancePicker';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -48,6 +49,10 @@ export default function SettingsScreen() {
         <MenuItem icon="key-outline" label="Şifre değiştir" onPress={() => setSheet('password')} />
         <MenuItem icon="trash-outline" label="Hesabı sil" danger onPress={() => setSheet('delete')} />
       </Card>
+
+      <Section title="Güvenlik" subtitle="Parmak izi / Face ID ile giriş ve Birikim kilidi">
+        <BiometricSettings />
+      </Section>
 
       <Section title="Bildirimler" subtitle="Kira, fatura gibi sabit giderler için hatırlatma">
         <ReminderSettings />

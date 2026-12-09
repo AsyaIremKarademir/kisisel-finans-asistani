@@ -11,6 +11,8 @@ import SectionHeader from '../../components/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { checkUserPassword } from '../../db/userRepository';
+import { useBiometricSupport } from '../../hooks/useBiometricSupport';
+import { authenticateBiometric } from '../../services/biometricService';
 import { deleteSaving, listSavings } from '../../db/savingsRepository';
 import { formatDay, formatMoney, formatMonth } from '../../utils/money';
 import { radius, spacing } from '../../theme/themes';
@@ -19,6 +21,8 @@ import { radius, spacing } from '../../theme/themes';
 // arka plana geçince yeniden kilitlenir.
 export default function SavingsScreen() {
   const [unlocked, setUnlocked] = useState(false);
+  // Sabit kalmalı: LockedView'daki parmak izi isteği buna bağlı ve her çizimde yeniden açılmamalı.
+  const unlock = useCallback(() => setUnlocked(true), []);
 
   useFocusEffect(
     useCallback(() => () => setUnlocked(false), [])
@@ -36,7 +40,7 @@ export default function SavingsScreen() {
       {unlocked ? (
         <SavingsContent onLock={() => setUnlocked(false)} />
       ) : (
-        <LockedView onUnlock={() => setUnlocked(true)} />
+        <LockedView onUnlock={unlock} />
       )}
     </Screen>
   );
@@ -44,11 +48,25 @@ export default function SavingsScreen() {
 
 function LockedView({ onUnlock }) {
   const db = useSQLiteContext();
-  const { user } = useAuth();
+  const { user, biometricEnabled } = useAuth();
   const { colors } = useAppTheme();
+  const support = useBiometricSupport();
+  const canUseBiometric = biometricEnabled && Boolean(support?.available);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [checking, setChecking] = useState(false);
+
+  const promptBiometric = useCallback(async () => {
+    const ok = await authenticateBiometric('Birikimini aç');
+    if (ok) onUnlock();
+  }, [onUnlock]);
+
+  // Sekmeye gelindiğinde parmak izi penceresini kendiliğinden aç (uygulama öndeyse).
+  useFocusEffect(
+    useCallback(() => {
+      if (canUseBiometric && AppState.currentState === 'active') promptBiometric();
+    }, [canUseBiometric, promptBiometric])
+  );
 
   async function handleUnlock() {
     if (!password) {
@@ -95,6 +113,12 @@ function LockedView({ onUnlock }) {
         returnKeyType="done"
       />
       <Button title="Kilidi aç" onPress={handleUnlock} loading={checking} />
+      {canUseBiometric ? (
+        <Pressable onPress={promptBiometric} style={styles.bioLink} hitSlop={8} accessibilityRole="button">
+          <Ionicons name={support.icon} size={22} color={colors.primary} />
+          <Text style={[styles.lockButtonText, { color: colors.primary }]}>{`${support.label} ile aç`}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -215,6 +239,13 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22, fontWeight: '800', marginBottom: spacing.xs },
   lockText: { marginBottom: spacing.lg },
+  bioLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

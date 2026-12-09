@@ -109,6 +109,30 @@ export async function updateUserSettings(db, userId, { theme, pattern, accent })
   );
 }
 
+// ---- Parmak izi / Face ID ----
+
+export async function getBiometricEnabled(db, userId) {
+  const row = await db.getFirstAsync('SELECT biometric_enabled FROM user_settings WHERE user_id = ?', [
+    userId,
+  ]);
+  return row?.biometric_enabled === 1;
+}
+
+// Cihazın parmak izi/yüz verisi tek bir kişiye ait olduğundan özellik bu cihazda
+// aynı anda yalnızca bir hesapta açık olabilir; açılınca diğer hesaplarda kapatılır.
+export async function setBiometricEnabled(db, userId, enabled) {
+  await db.withTransactionAsync(async () => {
+    if (enabled) {
+      await db.runAsync('UPDATE user_settings SET biometric_enabled = 0 WHERE user_id != ?', [userId]);
+    }
+    await db.runAsync(
+      `INSERT INTO user_settings (user_id, biometric_enabled) VALUES (?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET biometric_enabled = excluded.biometric_enabled`,
+      [userId, enabled ? 1 : 0]
+    );
+  });
+}
+
 // ---- Sabit gider hatırlatmaları ----
 
 export async function getReminderSettings(db, userId) {
