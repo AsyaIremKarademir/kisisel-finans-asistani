@@ -6,7 +6,7 @@ import { getCategory } from '../constants/categories';
 import { formatMoney } from '../utils/money';
 import { spacing } from '../theme/themes';
 
-export default function ExpenseRow({ title, subtitle, amount, category, onPress }) {
+export default function ExpenseRow({ title, subtitle, amount, category, hasReceipt, onPress }) {
   const { colors } = useAppTheme();
   const cat = getCategory(category);
   return (
@@ -18,9 +18,12 @@ export default function ExpenseRow({ title, subtitle, amount, category, onPress 
         <Ionicons name={cat.icon} size={20} color={cat.color} />
       </IconBadge>
       <View style={styles.flex}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-          {title}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.shrink, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+          {hasReceipt ? <Ionicons name="receipt-outline" size={14} color={colors.textMuted} /> : null}
+        </View>
         <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
           {subtitle ?? cat.label}
         </Text>
@@ -32,6 +35,8 @@ export default function ExpenseRow({ title, subtitle, amount, category, onPress 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
   title: { fontSize: 15, fontWeight: '600' },
   subtitle: { fontSize: 12, marginTop: 2 },

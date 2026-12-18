@@ -26,6 +26,7 @@ import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../../services/receiptScanService';
 import { OcrError, readReceiptText } from '../../services/ocrService';
 import { parseReceipt } from '../../utils/receiptParser';
+import { deleteReceiptImage, getReceiptUri, saveReceiptImage } from '../../services/receiptStorage';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
 import { filterExpenses } from '../../utils/expenseFilters';
 import { radius, spacing } from '../../theme/themes';
@@ -56,7 +57,8 @@ export default function BudgetScreen() {
   const isFiltering = query.trim() !== '' || category !== null;
 
   const [scanning, setScanning] = useState(false);
-  // Fiş taraması sonucu: { text, prefill }; harcama formunda gösterilir.
+  // Fiş taraması sonucu: { imageUri, text, prefill }; harcama formunda gösterilir.
+  // Fotoğraf, harcama kaydedilene kadar geçici klasörde kalır.
   const [scan, setScan] = useState(null);
 
   // Fotoğraftaki yazı okunur, içinden tutar, tarih, kategori ve başlık çıkarılır ve
@@ -78,19 +80,18 @@ export default function BudgetScreen() {
     const parsed = text ? parseReceipt(text) : null;
     // Harcama fişin tarihindeki aya yazılır; tarih okunamadıysa bu aya.
     setMonth(parsed?.date ? parsed.date.slice(0, 7) : currentMonthKey());
-    setScan(
-      parsed
+    setScan({
+      imageUri: uri,
+      text,
+      prefill: parsed
         ? {
-            text,
-            prefill: {
-              title: parsed.title,
-              amount: parsed.amount,
-              category: parsed.category,
-              day: parsed.date ? Number(parsed.date.slice(8, 10)) : null,
-            },
+            title: parsed.title,
+            amount: parsed.amount,
+            category: parsed.category,
+            day: parsed.date ? Number(parsed.date.slice(8, 10)) : null,
           }
-        : null
-    );
+        : null,
+    });
     setForm({ mode: 'expense', item: null });
   }, []);
 
@@ -116,9 +117,22 @@ export default function BudgetScreen() {
     } else if (item) {
       await updateExpense(db, userId, item.id, data);
     } else {
-      await addExpense(db, userId, data);
+      await addExpense(db, userId, { ...data, receiptFile: await keepScannedReceipt() });
     }
     await reload();
+  }
+
+  // Taranan fotoğrafı kalıcı klasöre kaydeder. Kaydedilemezse harcama yine eklenir,
+  // sadece fotoğrafsız kalır.
+  async function keepScannedReceipt() {
+    if (!scan?.imageUri) return null;
+    try {
+      return await saveReceiptImage(scan.imageUri);
+    } catch (e) {
+      console.warn('Fiş fotoğrafı kaydedilemedi:', e);
+      Alert.alert('Fotoğraf kaydedilemedi', 'Harcama eklendi ama fiş fotoğrafı saklanamadı.');
+      return null;
+    }
   }
 
   async function handleDelete(id) {
@@ -127,6 +141,7 @@ export default function BudgetScreen() {
       syncFixedExpenseReminders(db, userId);
     } else {
       await deleteExpense(db, userId, id);
+      deleteReceiptImage(form.item?.receiptFile);
     }
     await reload();
   }
@@ -276,6 +291,7 @@ export default function BudgetScreen() {
           subtitle={formatDay(item.spentOn)}
           amount={item.amount}
           category={item.category}
+          hasReceipt={!!item.receiptFile}
           onPress={() => setForm({ mode: 'expense', item })}
         />
       </View>
@@ -315,6 +331,7 @@ export default function BudgetScreen() {
         initial={form?.item ?? null}
         month={month}
         scan={scan}
+        receiptUri={form?.item ? getReceiptUri(form.item.receiptFile) : (scan?.imageUri ?? null)}
         onClose={closeForm}
         onSubmit={handleSubmit}
         onDelete={handleDelete}

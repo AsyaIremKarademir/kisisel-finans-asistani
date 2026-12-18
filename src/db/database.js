@@ -100,6 +100,11 @@ const MIGRATIONS = [
   `
   ALTER TABLE user_settings ADD COLUMN biometric_enabled INTEGER NOT NULL DEFAULT 0;
   `,
+
+  // 8: Harcamaya eklenen fiş / fatura fotoğrafı (documents/receipts içindeki dosya adı)
+  `
+  ALTER TABLE expenses ADD COLUMN receipt_file TEXT;
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).

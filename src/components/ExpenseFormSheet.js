@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import Button from './Button';
@@ -10,9 +11,20 @@ import { amountToInput, currentMonthKey, daysInMonth, formatAmountInput, formatM
 import { radius, spacing } from '../theme/themes';
 
 // Hem sabit gider (mode="fixed") hem tek seferlik harcama (mode="expense") için ortak form.
-// scan: fiş taramasının sonucu ({ text, prefill }). Varsa yeni harcama formu okunan
-// bilgilerle dolu açılır ve okunan yazı kontrol için formun üstünde gösterilir.
-export default function ExpenseFormSheet({ visible, mode, initial, month, scan, onSubmit, onDelete, onClose }) {
+// scan: fiş taramasının sonucu ({ imageUri, text, prefill }). Varsa yeni harcama formu
+// okunan bilgilerle dolu açılır ve okunan yazı kontrol için formun üstünde gösterilir.
+// receiptUri: harcamanın fiş fotoğrafı; varsa küçük önizlemesi gösterilir, dokununca büyür.
+export default function ExpenseFormSheet({
+  visible,
+  mode,
+  initial,
+  month,
+  scan,
+  receiptUri,
+  onSubmit,
+  onDelete,
+  onClose,
+}) {
   const { colors } = useAppTheme();
   const isFixed = mode === 'fixed';
   const isEdit = !!initial;
@@ -24,11 +36,13 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scan, 
   const [day, setDay] = useState('');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   // Form her açıldığında alanlar sıfırlanır / düzenlenen kayıtla doldurulur.
   useResetOnOpen(visible, () => {
     setErrors({});
     setSaving(false);
+    setViewerOpen(false);
     if (initial) {
       setName(isFixed ? initial.name : initial.title);
       setAmount(amountToInput(initial.amount));
@@ -105,6 +119,21 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scan, 
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose}>
+      {receiptUri && !isFixed ? (
+        <Pressable
+          onPress={() => setViewerOpen(true)}
+          style={[styles.receiptRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+        >
+          <Image source={{ uri: receiptUri }} style={styles.receiptThumb} />
+          <View style={styles.flex}>
+            <Text style={[styles.scanTitle, { color: colors.text }]}>Fiş fotoğrafı</Text>
+            <Text style={[styles.scanHint, styles.noMargin, { color: colors.textMuted }]}>
+              {isEdit ? 'Büyütmek için dokun' : 'Harcamayla birlikte saklanacak'}
+            </Text>
+          </View>
+          <Ionicons name="expand-outline" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
       {prefill ? (
         <View style={[styles.scanBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
           <Text style={[styles.scanTitle, { color: colors.text }]}>Fişten okunan bilgiler dolduruldu</Text>
@@ -151,6 +180,14 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scan, 
         <Button title={isEdit ? 'Değişiklikleri kaydet' : 'Kaydet'} onPress={handleSave} loading={saving} />
         {isEdit ? <Button title="Sil" variant="danger" onPress={confirmDelete} /> : null}
       </View>
+      <Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={() => setViewerOpen(false)}>
+        <Pressable style={styles.viewer} onPress={() => setViewerOpen(false)}>
+          {receiptUri ? <Image source={{ uri: receiptUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
+          <View style={styles.viewerClose}>
+            <Ionicons name="close" size={28} color="#fff" />
+          </View>
+        </Pressable>
+      </Modal>
     </BottomSheet>
   );
 }
@@ -168,6 +205,21 @@ function missingFieldsHint(prefill) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  noMargin: { marginBottom: 0 },
+  receiptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  receiptThumb: { width: 48, height: 64, borderRadius: radius.sm, backgroundColor: '#0006' },
+  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  viewerImage: { width: '100%', height: '85%' },
+  viewerClose: { position: 'absolute', top: 48, right: 20 },
   label: { fontSize: 13, fontWeight: '600', marginBottom: spacing.sm },
   actions: { gap: spacing.sm, marginTop: spacing.lg },
   scanBox: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },

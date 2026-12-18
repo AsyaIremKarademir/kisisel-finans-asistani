@@ -12,6 +12,8 @@ import {
   updateProfile,
 } from '../db/userRepository';
 import { syncFixedExpenseReminders } from '../services/reminderService';
+import { deleteReceiptImage } from '../services/receiptStorage';
+import { listReceiptFiles } from '../db/budgetRepository';
 import { authenticateBiometric } from '../services/biometricService';
 
 // "Beni hatırla" seçilirse kullanıcının kimliği cihazın güvenli deposunda
@@ -175,7 +177,10 @@ export function AuthProvider({ children }) {
 
   const removeAccount = useCallback(
     async (password) => {
+      // Kayıtlar silinmeden önce fiş fotoğraflarının adları alınır, sonra dosyalar da silinir.
+      const receiptFiles = await listReceiptFiles(db, user.id);
       await deleteUser(db, user.id, password);
+      receiptFiles.forEach(deleteReceiptImage);
       await syncFixedExpenseReminders(db, null);
       await forgetRememberedLogin();
       if (biometricUser?.id === user.id) {

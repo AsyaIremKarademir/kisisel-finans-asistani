@@ -79,6 +79,7 @@ function mapExpense(row) {
     amount: row.amount,
     category: row.category,
     spentOn: row.spent_on,
+    receiptFile: row.receipt_file ?? null,
   };
 }
 
@@ -90,10 +91,11 @@ async function listExpenses(db, userId, month) {
   return rows.map(mapExpense);
 }
 
-export async function addExpense(db, userId, { title, amount, category, spentOn }) {
+export async function addExpense(db, userId, { title, amount, category, spentOn, receiptFile = null }) {
   await db.runAsync(
-    'INSERT INTO expenses (user_id, month, title, amount, category, spent_on) VALUES (?, ?, ?, ?, ?, ?)',
-    [userId, spentOn.slice(0, 7), title.trim(), amount, category, spentOn]
+    `INSERT INTO expenses (user_id, month, title, amount, category, spent_on, receipt_file)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [userId, spentOn.slice(0, 7), title.trim(), amount, category, spentOn, receiptFile]
   );
 }
 
@@ -107,6 +109,15 @@ export async function updateExpense(db, userId, id, { title, amount, category, s
 
 export async function deleteExpense(db, userId, id) {
   await db.runAsync('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, userId]);
+}
+
+// Kullanıcının bütün fiş fotoğraflarının dosya adları (hesap silinirken dosyaları temizlemek için).
+export async function listReceiptFiles(db, userId) {
+  const rows = await db.getAllAsync(
+    'SELECT receipt_file FROM expenses WHERE user_id = ? AND receipt_file IS NOT NULL',
+    [userId]
+  );
+  return rows.map((r) => r.receipt_file);
 }
 
 // ---- Geçmiş aylar (grafik için) ----
