@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import Button from './Button';
@@ -7,10 +7,11 @@ import CategoryPicker from './CategoryPicker';
 import { useAppTheme } from '../context/ThemeContext';
 import { useResetOnOpen } from '../hooks/useResetOnOpen';
 import { amountToInput, currentMonthKey, daysInMonth, formatAmountInput, formatMonth, parseAmount } from '../utils/money';
-import { spacing } from '../theme/themes';
+import { radius, spacing } from '../theme/themes';
 
 // Hem sabit gider (mode="fixed") hem tek seferlik harcama (mode="expense") için ortak form.
-export default function ExpenseFormSheet({ visible, mode, initial, month, onSubmit, onDelete, onClose }) {
+// scanText: fiş taramasından gelen yazı; varsa formun üstünde kontrol için gösterilir.
+export default function ExpenseFormSheet({ visible, mode, initial, month, scanText, onSubmit, onDelete, onClose }) {
   const { colors } = useAppTheme();
   const isFixed = mode === 'fixed';
   const isEdit = !!initial;
@@ -98,6 +99,16 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, onSubm
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose}>
+      {scanText && !isEdit ? (
+        <View style={[styles.scanBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+          <Text style={[styles.label, { color: colors.textMuted }]}>Fişten okunan yazı</Text>
+          <ScrollView style={styles.scanScroll} nestedScrollEnabled>
+            <Text style={[styles.scanText, { color: colors.text }]} selectable>
+              {scanText}
+            </Text>
+          </ScrollView>
+        </View>
+      ) : null}
       <TextField
         label={isFixed ? 'Gider adı' : 'Açıklama'}
         placeholder={isFixed ? 'ör. Kira, İnternet, Netflix' : 'ör. Haftalık market'}
@@ -137,4 +148,7 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, onSubm
 const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600', marginBottom: spacing.sm },
   actions: { gap: spacing.sm, marginTop: spacing.lg },
+  scanBox: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
+  scanScroll: { maxHeight: 140 },
+  scanText: { fontSize: 13, lineHeight: 18 },
 });

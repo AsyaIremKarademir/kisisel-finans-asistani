@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
@@ -24,6 +24,7 @@ import {
 } from '../../db/budgetRepository';
 import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../../services/receiptScanService';
+import { OcrError, readReceiptText } from '../../services/ocrService';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
 import { filterExpenses } from '../../utils/expenseFilters';
 import { radius, spacing } from '../../theme/themes';
@@ -54,13 +55,32 @@ export default function BudgetScreen() {
   const isFiltering = query.trim() !== '' || category !== null;
 
   const [scanning, setScanning] = useState(false);
+  // Fişten okunan yazı; harcama formunda gösterilir.
+  const [scanText, setScanText] = useState(null);
+
+  // Fotoğraftaki yazı okunur, ardından harcama formu açılır. Okuma başarısız olursa
+  // form yine açılır, bilgiler elle girilir. Sonraki adımda okunan yazıdan tutar,
+  // tarih ve kategori çıkarılıp form bunlarla doldurulacak.
+  const handleReceiptImage = useCallback(async (uri) => {
+    if (!uri) return;
+    setScanning(true);
+    let text = null;
+    try {
+      text = await readReceiptText(uri);
+    } catch (e) {
+      const message = e instanceof OcrError ? e.message : 'Beklenmeyen bir hata oluştu.';
+      Alert.alert('Fiş okunamadı', `${message}\n\nBilgileri elle girebilirsin.`);
+    } finally {
+      setScanning(false);
+    }
+    setScanText(text);
+    setForm({ mode: 'expense', item: null });
+  }, []);
 
   // Android kamera sırasında uygulamayı kapattıysa, yarım kalan fiş fotoğrafını geri al.
   useEffect(() => {
-    getPendingReceiptImage().then((uri) => {
-      if (uri) setForm({ mode: 'expense', item: null });
-    });
-  }, []);
+    getPendingReceiptImage().then(handleReceiptImage).catch(() => {});
+  }, [handleReceiptImage]);
 
   if (loading || !summary) {
     return (
@@ -94,22 +114,16 @@ export default function BudgetScreen() {
     await reload();
   }
 
-  // Fotoğraf alındıktan sonra harcama formu açılır. Sonraki adımlarda fotoğraftaki
-  // tutar, tarih ve kategori okunup form bunlarla doldurulacak.
-  function handleReceiptImage(uri) {
-    if (!uri) return;
-    setForm({ mode: 'expense', item: null });
-  }
-
   async function scanReceipt() {
     if (scanning) return;
-    setScanning(true);
-    try {
-      const source = await askReceiptSource();
-      if (source) handleReceiptImage(await pickReceiptImage(source));
-    } finally {
-      setScanning(false);
-    }
+    const source = await askReceiptSource();
+    if (!source) return;
+    await handleReceiptImage(await pickReceiptImage(source));
+  }
+
+  function closeForm() {
+    setForm(null);
+    setScanText(null);
   }
 
   function clearFilters() {
@@ -182,10 +196,16 @@ export default function BudgetScreen() {
       <Pressable onPress={scanReceipt} disabled={scanning}>
         <Card style={[styles.scanCard, scanning && styles.scanCardBusy]}>
           <IconBadge backgroundColor={colors.surfaceAlt}>
-            <Ionicons name="camera-outline" size={20} color={colors.primary} />
+            {scanning ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="camera-outline" size={20} color={colors.primary} />
+            )}
           </IconBadge>
           <View style={styles.flex}>
-            <Text style={[styles.scanTitle, { color: colors.text }]}>Fiş veya fatura tara</Text>
+            <Text style={[styles.scanTitle, { color: colors.text }]}>
+              {scanning ? 'Fiş okunuyor…' : 'Fiş veya fatura tara'}
+            </Text>
             <Text style={[styles.scanSubtitle, { color: colors.textMuted }]}>
               Market fişi, doğalgaz, su, elektrik faturası
             </Text>
@@ -277,7 +297,8 @@ export default function BudgetScreen() {
         mode={form?.mode ?? 'expense'}
         initial={form?.item ?? null}
         month={month}
-        onClose={() => setForm(null)}
+        scanText={scanText}
+        onClose={closeForm}
         onSubmit={handleSubmit}
         onDelete={handleDelete}
       />
