@@ -25,6 +25,7 @@ import {
 import { syncFixedExpenseReminders } from '../../services/reminderService';
 import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../../services/receiptScanService';
 import { OcrError, readReceiptText } from '../../services/ocrService';
+import { parseReceipt } from '../../utils/receiptParser';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
 import { filterExpenses } from '../../utils/expenseFilters';
 import { radius, spacing } from '../../theme/themes';
@@ -55,12 +56,12 @@ export default function BudgetScreen() {
   const isFiltering = query.trim() !== '' || category !== null;
 
   const [scanning, setScanning] = useState(false);
-  // Fişten okunan yazı; harcama formunda gösterilir.
-  const [scanText, setScanText] = useState(null);
+  // Fiş taraması sonucu: { text, prefill }; harcama formunda gösterilir.
+  const [scan, setScan] = useState(null);
 
-  // Fotoğraftaki yazı okunur, ardından harcama formu açılır. Okuma başarısız olursa
-  // form yine açılır, bilgiler elle girilir. Sonraki adımda okunan yazıdan tutar,
-  // tarih ve kategori çıkarılıp form bunlarla doldurulacak.
+  // Fotoğraftaki yazı okunur, içinden tutar, tarih, kategori ve başlık çıkarılır ve
+  // harcama formu bunlarla dolu açılır; kullanıcı kontrol edip kaydeder. Okuma
+  // başarısız olursa form boş açılır, bilgiler elle girilir.
   const handleReceiptImage = useCallback(async (uri) => {
     if (!uri) return;
     setScanning(true);
@@ -73,7 +74,23 @@ export default function BudgetScreen() {
     } finally {
       setScanning(false);
     }
-    setScanText(text);
+
+    const parsed = text ? parseReceipt(text) : null;
+    // Harcama fişin tarihindeki aya yazılır; tarih okunamadıysa bu aya.
+    setMonth(parsed?.date ? parsed.date.slice(0, 7) : currentMonthKey());
+    setScan(
+      parsed
+        ? {
+            text,
+            prefill: {
+              title: parsed.title,
+              amount: parsed.amount,
+              category: parsed.category,
+              day: parsed.date ? Number(parsed.date.slice(8, 10)) : null,
+            },
+          }
+        : null
+    );
     setForm({ mode: 'expense', item: null });
   }, []);
 
@@ -123,7 +140,7 @@ export default function BudgetScreen() {
 
   function closeForm() {
     setForm(null);
-    setScanText(null);
+    setScan(null);
   }
 
   function clearFilters() {
@@ -297,7 +314,7 @@ export default function BudgetScreen() {
         mode={form?.mode ?? 'expense'}
         initial={form?.item ?? null}
         month={month}
-        scanText={scanText}
+        scan={scan}
         onClose={closeForm}
         onSubmit={handleSubmit}
         onDelete={handleDelete}

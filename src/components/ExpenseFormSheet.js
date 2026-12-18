@@ -10,11 +10,13 @@ import { amountToInput, currentMonthKey, daysInMonth, formatAmountInput, formatM
 import { radius, spacing } from '../theme/themes';
 
 // Hem sabit gider (mode="fixed") hem tek seferlik harcama (mode="expense") için ortak form.
-// scanText: fiş taramasından gelen yazı; varsa formun üstünde kontrol için gösterilir.
-export default function ExpenseFormSheet({ visible, mode, initial, month, scanText, onSubmit, onDelete, onClose }) {
+// scan: fiş taramasının sonucu ({ text, prefill }). Varsa yeni harcama formu okunan
+// bilgilerle dolu açılır ve okunan yazı kontrol için formun üstünde gösterilir.
+export default function ExpenseFormSheet({ visible, mode, initial, month, scan, onSubmit, onDelete, onClose }) {
   const { colors } = useAppTheme();
   const isFixed = mode === 'fixed';
   const isEdit = !!initial;
+  const prefill = !isEdit && !isFixed ? scan?.prefill : null;
 
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -37,10 +39,14 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scanTe
           : String(Number(initial.spentOn.slice(8, 10)))
       );
     } else {
-      setName('');
-      setAmount('');
-      setCategory(isFixed ? 'fatura' : 'market');
-      setDay(isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate()));
+      setName(prefill?.title ?? '');
+      setAmount(prefill?.amount ? amountToInput(prefill.amount) : '');
+      setCategory(prefill?.category ?? (isFixed ? 'fatura' : 'market'));
+      setDay(
+        prefill?.day
+          ? String(prefill.day)
+          : isFixed || month !== currentMonthKey() ? '' : String(new Date().getDate())
+      );
     }
   });
 
@@ -99,12 +105,16 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scanTe
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose}>
-      {scanText && !isEdit ? (
+      {prefill ? (
         <View style={[styles.scanBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+          <Text style={[styles.scanTitle, { color: colors.text }]}>Fişten okunan bilgiler dolduruldu</Text>
+          <Text style={[styles.scanHint, { color: colors.textMuted }]}>
+            {missingFieldsHint(prefill)}
+          </Text>
           <Text style={[styles.label, { color: colors.textMuted }]}>Fişten okunan yazı</Text>
           <ScrollView style={styles.scanScroll} nestedScrollEnabled>
             <Text style={[styles.scanText, { color: colors.text }]} selectable>
-              {scanText}
+              {scan.text}
             </Text>
           </ScrollView>
         </View>
@@ -145,10 +155,24 @@ export default function ExpenseFormSheet({ visible, mode, initial, month, scanTe
   );
 }
 
+// Fişten okunamayan alanları kullanıcıya söyler.
+function missingFieldsHint(prefill) {
+  const missing = [
+    !prefill.title && 'açıklama',
+    !prefill.amount && 'tutar',
+    !prefill.day && 'tarih',
+    !prefill.category && 'kategori',
+  ].filter(Boolean);
+  if (!missing.length) return 'Bilgileri kontrol edip kaydet.';
+  return `Okunamayan alanlar: ${missing.join(', ')}. Bunları elle girip kaydet.`;
+}
+
 const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600', marginBottom: spacing.sm },
   actions: { gap: spacing.sm, marginTop: spacing.lg },
   scanBox: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
-  scanScroll: { maxHeight: 140 },
+  scanTitle: { fontSize: 15, fontWeight: '700' },
+  scanHint: { fontSize: 13, marginTop: 4, marginBottom: spacing.md, lineHeight: 18 },
+  scanScroll: { maxHeight: 120 },
   scanText: { fontSize: 13, lineHeight: 18 },
 });
