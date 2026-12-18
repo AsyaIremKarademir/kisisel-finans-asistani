@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Screen from '../../components/Screen';
@@ -23,6 +23,7 @@ import {
   updateFixedExpense,
 } from '../../db/budgetRepository';
 import { syncFixedExpenseReminders } from '../../services/reminderService';
+import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../../services/receiptScanService';
 import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
 import { filterExpenses } from '../../utils/expenseFilters';
 import { radius, spacing } from '../../theme/themes';
@@ -51,6 +52,15 @@ export default function BudgetScreen() {
     [visibleExpenses]
   );
   const isFiltering = query.trim() !== '' || category !== null;
+
+  const [scanning, setScanning] = useState(false);
+
+  // Android kamera sırasında uygulamayı kapattıysa, yarım kalan fiş fotoğrafını geri al.
+  useEffect(() => {
+    getPendingReceiptImage().then((uri) => {
+      if (uri) setForm({ mode: 'expense', item: null });
+    });
+  }, []);
 
   if (loading || !summary) {
     return (
@@ -82,6 +92,24 @@ export default function BudgetScreen() {
       await deleteExpense(db, userId, id);
     }
     await reload();
+  }
+
+  // Fotoğraf alındıktan sonra harcama formu açılır. Sonraki adımlarda fotoğraftaki
+  // tutar, tarih ve kategori okunup form bunlarla doldurulacak.
+  function handleReceiptImage(uri) {
+    if (!uri) return;
+    setForm({ mode: 'expense', item: null });
+  }
+
+  async function scanReceipt() {
+    if (scanning) return;
+    setScanning(true);
+    try {
+      const source = await askReceiptSource();
+      if (source) handleReceiptImage(await pickReceiptImage(source));
+    } finally {
+      setScanning(false);
+    }
   }
 
   function clearFilters() {
@@ -151,6 +179,20 @@ export default function BudgetScreen() {
         actionLabel="Ekle"
         onAction={() => setForm({ mode: 'expense', item: null })}
       />
+      <Pressable onPress={scanReceipt} disabled={scanning}>
+        <Card style={[styles.scanCard, scanning && styles.scanCardBusy]}>
+          <IconBadge backgroundColor={colors.surfaceAlt}>
+            <Ionicons name="camera-outline" size={20} color={colors.primary} />
+          </IconBadge>
+          <View style={styles.flex}>
+            <Text style={[styles.scanTitle, { color: colors.text }]}>Fiş veya fatura tara</Text>
+            <Text style={[styles.scanSubtitle, { color: colors.textMuted }]}>
+              Market fişi, doğalgaz, su, elektrik faturası
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Card>
+      </Pressable>
       {hasExpenses ? (
         <ExpenseFilters
           query={query}
@@ -266,6 +308,10 @@ const styles = StyleSheet.create({
   cardLabel: { fontSize: 13, fontWeight: '600', marginBottom: 4 },
   incomeValue: { fontSize: 26, fontWeight: '800' },
   incomeEmpty: { fontSize: 18, fontWeight: '700' },
+  scanCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  scanCardBusy: { opacity: 0.6 },
+  scanTitle: { fontSize: 15, fontWeight: '700' },
+  scanSubtitle: { fontSize: 13, marginTop: 2 },
   empty: { paddingVertical: spacing.sm, lineHeight: 20 },
   clearFilters: { fontWeight: '700', paddingBottom: spacing.xs },
   noPadding: { padding: 0 },

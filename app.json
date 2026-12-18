@@ -41,6 +41,14 @@
         {
           "faceIDPermission": "Giriş yapmak ve birikimini açmak için Face ID kullanılır."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Market fişlerini ve faturaları harcama olarak eklemek için kamera kullanılır.",
+          "photosPermission": "Galerideki fiş ve fatura fotoğraflarını harcama olarak eklemek için fotoğraflarına erişilir.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "finansasistani",
