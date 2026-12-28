@@ -22,7 +22,7 @@ import {
   updateExpense,
   updateFixedExpense,
 } from '../../db/budgetRepository';
-import { syncFixedExpenseReminders } from '../../services/reminderService';
+import { syncReminders } from '../../services/reminderService';
 import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../../services/receiptScanService';
 import { OcrError, readReceiptText } from '../../services/ocrService';
 import { parseReceipt } from '../../utils/receiptParser';
@@ -113,7 +113,7 @@ export default function BudgetScreen() {
     if (mode === 'fixed') {
       if (item) await updateFixedExpense(db, userId, item.id, data);
       else await addFixedExpense(db, userId, data);
-      syncFixedExpenseReminders(db, userId);
+      syncReminders(db, userId);
     } else if (item) {
       await updateExpense(db, userId, item.id, data);
     } else {
@@ -138,7 +138,7 @@ export default function BudgetScreen() {
   async function handleDelete(id) {
     if (form.mode === 'fixed') {
       await deleteFixedExpense(db, userId, id);
-      syncFixedExpenseReminders(db, userId);
+      syncReminders(db, userId);
     } else {
       await deleteExpense(db, userId, id);
       deleteReceiptImage(form.item?.receiptFile);

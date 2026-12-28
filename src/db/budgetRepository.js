@@ -22,6 +22,11 @@ async function getLatestIncomeBefore(db, userId, month) {
   return row ? row.income : null;
 }
 
+// Bu ayın geliri; girilmemişse en son girilen gelir. Hiç bütçe yoksa null.
+export async function getEffectiveIncome(db, userId, month) {
+  return (await getMonthlyIncome(db, userId, month)) ?? getLatestIncomeBefore(db, userId, month);
+}
+
 export async function setMonthlyIncome(db, userId, month, income) {
   await db.runAsync(
     `INSERT INTO budgets (user_id, month, income) VALUES (?, ?, ?)

@@ -184,7 +184,8 @@ function SavingsContent({ onLock }) {
         <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Toplam birikim</Text>
         <Text style={[styles.total, { color: colors.text }]}>{formatMoney(total)}</Text>
         <Text style={[styles.muted, { color: colors.textMuted }]}>
-          Özet ekranındaki “Kalan parayı ayır” butonuyla birikimine para ekleyebilirsin.
+          Özet ekranındaki “Kalan parayı ayır” butonuyla birikimine para ekleyebilirsin. Beklet
+          sekmesinde vazgeçtiğin isteklerin parası da buraya gelir.
         </Text>
       </Card>
 
@@ -208,7 +209,7 @@ function SavingsContent({ onLock }) {
               </IconBadge>
               <View style={styles.flex}>
                 <Text style={[styles.itemTitle, { color: colors.text }]}>
-                  {`${formatMonth(item.month)} kalanından`}
+                  {item.wishTitle ? `🐷 ${item.wishTitle}: vazgeçtin` : `${formatMonth(item.month)} kalanından`}
                 </Text>
                 <Text style={[styles.itemSub, { color: colors.textMuted }]}>
                   {formatDay(item.createdAt.slice(0, 10))}

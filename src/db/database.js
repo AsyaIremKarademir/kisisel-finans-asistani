@@ -105,10 +105,42 @@ const MIGRATIONS = [
   `
   ALTER TABLE expenses ADD COLUMN receipt_file TEXT;
   `,
+
+  // 9: "Almadan önce beklet" listesi (alanların anlamı için bkz. wishlistRepository.js)
+  `
+  CREATE TABLE IF NOT EXISTS wishlist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    amount REAL NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'bekliyor',
+    ask_at INTEGER,
+    decided_at INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_wishlist_user_status ON wishlist (user_id, status);
+  `,
+
+  // 10: Vazgeçilen istekten gelen birikimin hangi isteğe ait olduğu
+  `
+  ALTER TABLE savings ADD COLUMN wish_id INTEGER REFERENCES wishlist(id) ON DELETE SET NULL;
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).
-const APP_TABLES = ['savings', 'expenses', 'fixed_expenses', 'budgets', 'user_settings', 'rates_cache', 'users'];
+const APP_TABLES = [
+  'wishlist',
+  'savings',
+  'expenses',
+  'fixed_expenses',
+  'budgets',
+  'user_settings',
+  'rates_cache',
+  'users',
+];
 
 // Cihazda eski/uyumsuz bir şemayla oluşmuş finans.db varsa (ör. users tablosunda
 // email sütunu yoksa) CREATE TABLE IF NOT EXISTS tabloyu düzeltmez ve user_version

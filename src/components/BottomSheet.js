@@ -44,7 +44,7 @@ export default function BottomSheet({ visible, title, onClose, children }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
     borderTopLeftRadius: radius.lg + 6,
     borderTopRightRadius: radius.lg + 6,

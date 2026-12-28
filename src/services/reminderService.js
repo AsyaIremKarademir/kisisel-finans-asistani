@@ -1,4 +1,5 @@
-// Sabit giderler (kira, fatura...) için ödeme gününden önce yerel bildirim planlar.
+// Yerel bildirimleri planlar: sabit giderler (kira, fatura...) için ödeme gününden önce,
+// bekletme listesindeki istekler için 3 günlük bekleme süresi dolunca.
 // Bildirimler sunucusuz, cihazda zamanlanır (expo-notifications, DATE tetikleyicisi).
 //
 // Her eşitlemede önceki tüm planlar silinir ve önümüzdeki birkaç ayın bildirimleri
@@ -10,10 +11,13 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { listFixedExpenses } from '../db/budgetRepository';
 import { getReminderSettings } from '../db/userRepository';
+import { listWaitingWishes } from '../db/wishlistRepository';
 import { formatMoney } from '../utils/money';
 
 const CHANNEL_ID = 'sabit-giderler';
+const WISH_CHANNEL_ID = 'bekletme-listesi';
 const REMINDER_HOUR = 10; // Bildirim saati (10:00)
+const WISH_HOURS = { from: 9, to: 22 }; // İstek bildirimleri yalnızca bu saatler arasında gelir
 const MONTHS_AHEAD = 3;
 const MAX_SCHEDULED = 60; // iOS en fazla 64 bekleyen yerel bildirim tutar
 
@@ -37,10 +41,14 @@ function ensureHandler() {
   });
 }
 
-async function ensureChannel() {
+async function ensureChannels() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Sabit gider hatırlatmaları',
+    importance: AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync(WISH_CHANNEL_ID, {
+    name: 'Bekletme listesi',
     importance: AndroidImportance.HIGH,
   });
 }
@@ -49,7 +57,7 @@ async function ensureChannel() {
 export async function requestReminderPermission() {
   if (!remindersSupported) return false;
   // Android 13+ izin penceresi ancak bir kanal oluşturulduktan sonra çıkar.
-  await ensureChannel();
+  await ensureChannels();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
@@ -89,8 +97,51 @@ function buildReminderSchedule(fixedExpenses, daysBefore, now = new Date()) {
       if (fireAt > now) items.push({ expense, dueDate, fireAt });
     }
   }
-  items.sort((a, b) => a.fireAt - b.fireAt);
-  return items.slice(0, MAX_SCHEDULED);
+  return items;
+}
+
+// Süre gece dolduysa bildirimi sabaha erteler.
+function wishFireAt(askAt) {
+  const date = new Date(askAt);
+  if (date.getHours() >= WISH_HOURS.to) date.setDate(date.getDate() + 1);
+  else if (date.getHours() >= WISH_HOURS.from) return date;
+  date.setHours(WISH_HOURS.from, 0, 0, 0);
+  return date;
+}
+
+async function fixedExpenseNotifications(db, userId) {
+  const settings = await getReminderSettings(db, userId);
+  if (!settings.enabled) return [];
+  const fixed = await listFixedExpenses(db, userId);
+  const when = whenText(settings.daysBefore);
+  return buildReminderSchedule(fixed, settings.daysBefore).map(({ expense, dueDate, fireAt }) => ({
+    fireAt,
+    channelId: CHANNEL_ID,
+    content: {
+      title: `${expense.name} ödemesi ${when}`,
+      body: `${formatMoney(expense.amount)} · Son gün ${dueDate.toLocaleDateString('tr-TR', {
+        day: 'numeric',
+        month: 'long',
+      })}`,
+      data: { fixedExpenseId: expense.id },
+    },
+  }));
+}
+
+async function wishNotifications(db, userId, now = new Date()) {
+  const wishes = await listWaitingWishes(db, userId);
+  return wishes
+    .filter((w) => w.kind === 'istek')
+    .map((w) => ({
+      fireAt: wishFireAt(w.askAt),
+      channelId: WISH_CHANNEL_ID,
+      content: {
+        title: `${w.title}: hâlâ istiyor musun? 🤔`,
+        body: '3 gün doldu! Beklet sekmesinden kararını ver.',
+        data: { wishId: w.id },
+      },
+    }))
+    .filter((n) => n.fireAt > now);
 }
 
 async function cancelAllReminders() {
@@ -101,8 +152,8 @@ async function cancelAllReminders() {
 // Eşitlemeler sırayla çalışır; aynı anda iki eşitleme bildirimleri çift kurmasın.
 let queue = Promise.resolve();
 
-// Giriş yapmış kullanıcının ayarlarına ve sabit giderlerine göre bildirimleri yeniden kurar.
-export function syncFixedExpenseReminders(db, userId) {
+// Giriş yapmış kullanıcının sabit giderlerine ve isteklerine göre bildirimleri yeniden kurar.
+export function syncReminders(db, userId) {
   if (!remindersSupported) return Promise.resolve();
   queue = queue.then(() => runSync(db, userId));
   return queue;
@@ -114,31 +165,23 @@ async function runSync(db, userId) {
     await cancelAllReminders();
     if (!userId) return;
 
-    const settings = await getReminderSettings(db, userId);
-    if (!settings.enabled) return;
-
     const permission = await Notifications.getPermissionsAsync();
     if (!permission.granted) return;
-    await ensureChannel();
+    await ensureChannels();
 
-    const fixed = await listFixedExpenses(db, userId);
-    const schedule = buildReminderSchedule(fixed, settings.daysBefore);
-    const when = whenText(settings.daysBefore);
+    const planned = [
+      ...(await fixedExpenseNotifications(db, userId)),
+      ...(await wishNotifications(db, userId)),
+    ];
+    planned.sort((a, b) => a.fireAt - b.fireAt);
 
-    for (const { expense, dueDate, fireAt } of schedule) {
+    for (const { fireAt, channelId, content } of planned.slice(0, MAX_SCHEDULED)) {
       await Notifications.scheduleNotificationAsync({
-        content: {
-          title: `${expense.name} ödemesi ${when}`,
-          body: `${formatMoney(expense.amount)} · Son gün ${dueDate.toLocaleDateString('tr-TR', {
-            day: 'numeric',
-            month: 'long',
-          })}`,
-          data: { fixedExpenseId: expense.id },
-        },
+        content,
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: fireAt,
-          channelId: CHANNEL_ID,
+          channelId,
         },
       });
     }

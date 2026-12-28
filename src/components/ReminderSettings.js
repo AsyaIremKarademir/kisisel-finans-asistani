@@ -8,7 +8,7 @@ import {
   REMINDER_DAY_OPTIONS,
   remindersSupported,
   requestReminderPermission,
-  syncFixedExpenseReminders,
+  syncReminders,
 } from '../services/reminderService';
 import { radius, spacing } from '../theme/themes';
 
@@ -43,7 +43,7 @@ export default function ReminderSettings() {
     const next = { ...settings, ...changes };
     setSettings(next);
     await updateReminderSettings(db, user.id, next);
-    await syncFixedExpenseReminders(db, user.id);
+    await syncReminders(db, user.id);
   }
 
   async function toggle(enabled) {

@@ -5,22 +5,22 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { syncFixedExpenseReminders } from '../../services/reminderService';
+import { syncReminders } from '../../services/reminderService';
 
-// Alt sekme çubuğu: Özet, Bütçe, Birikim, Kurlar, Ayarlar.
+// Alt sekme çubuğu: Özet, Bütçe, Beklet, Birikim, Kurlar, Ayarlar.
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   const db = useSQLiteContext();
   const { user } = useAuth();
   const userId = user?.id;
 
-  // Sabit gider hatırlatmalarını giriş yapınca ve uygulama her öne geldiğinde
+  // Hatırlatmaları giriş yapınca ve uygulama her öne geldiğinde
   // yeniden kur; böylece planlanan bildirimler önümüzdeki aylara kayar.
   useEffect(() => {
     if (!userId) return undefined;
-    syncFixedExpenseReminders(db, userId);
+    syncReminders(db, userId);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') syncFixedExpenseReminders(db, userId);
+      if (state === 'active') syncReminders(db, userId);
     });
     return () => sub.remove();
   }, [db, userId]);
@@ -48,6 +48,15 @@ export default function TabsLayout() {
         options={{
           title: 'Bütçe',
           tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="beklet"
+        options={{
+          title: 'Beklet',
+          // Cevap bekleyen istek sayısı rozette görünsün diye sekme baştan yüklenir.
+          lazy: false,
+          tabBarIcon: ({ color, size }) => <Ionicons name="hourglass-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

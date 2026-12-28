@@ -11,7 +11,7 @@ import {
   setBiometricEnabled,
   updateProfile,
 } from '../db/userRepository';
-import { syncFixedExpenseReminders } from '../services/reminderService';
+import { syncReminders } from '../services/reminderService';
 import { deleteReceiptImage } from '../services/receiptStorage';
 import { listReceiptFiles } from '../db/budgetRepository';
 import { authenticateBiometric } from '../services/biometricService';
@@ -154,7 +154,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await SecureStore.deleteItemAsync(REMEMBERED_USER_KEY);
     // Çıkış yapan kullanıcının hatırlatmaları cihazda kalmasın
-    await syncFixedExpenseReminders(db, null);
+    await syncReminders(db, null);
     setUser(null);
   }, [db]);
 
@@ -181,7 +181,7 @@ export function AuthProvider({ children }) {
       const receiptFiles = await listReceiptFiles(db, user.id);
       await deleteUser(db, user.id, password);
       receiptFiles.forEach(deleteReceiptImage);
-      await syncFixedExpenseReminders(db, null);
+      await syncReminders(db, null);
       await forgetRememberedLogin();
       if (biometricUser?.id === user.id) {
         await SecureStore.deleteItemAsync(BIOMETRIC_USER_KEY);
