@@ -185,6 +185,30 @@ function readableTextOn(hex) {
   return luminance > 0.6 ? '#111111' : '#FFFFFF';
 }
 
+// #RRGGBB rengi siyaha doğru koyulaştırır (amount: 0-1).
+function darken(hex, amount) {
+  const channels = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - amount)));
+  return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// WCAG bağıl parlaklığı (0: siyah, 1: beyaz)
+function relativeLuminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Renkli ana kart için zemin ve yazı rengi. Açık renklerde siyah yazı kullanılır;
+// koyu renklerde beyaz yazı rahat okunsun diye zemin biraz koyulaştırılır.
+export function heroColors(base) {
+  const useDarkText = relativeLuminance(base) > 0.21;
+  return useDarkText
+    ? { background: base, text: '#111111', track: '#11111133' }
+    : { background: darken(base, 0.2), text: '#FFFFFF', track: '#FFFFFF40' };
+}
+
 export function buildColors(themeKey, accent) {
   const theme = THEMES[themeKey] ?? THEMES[DEFAULT_THEME];
   if (!accent) return theme.colors;

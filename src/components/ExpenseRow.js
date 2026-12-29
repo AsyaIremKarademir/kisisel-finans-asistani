@@ -6,7 +6,7 @@ import { getCategory } from '../constants/categories';
 import { formatMoney } from '../utils/money';
 import { spacing } from '../theme/themes';
 
-export default function ExpenseRow({ title, subtitle, amount, category, hasReceipt, onPress }) {
+export default function ExpenseRow({ title, subtitle, amount, category, hasReceipt, showMinus = true, onPress }) {
   const { colors } = useAppTheme();
   const cat = getCategory(category);
   return (
@@ -28,7 +28,7 @@ export default function ExpenseRow({ title, subtitle, amount, category, hasRecei
           {subtitle ?? cat.label}
         </Text>
       </View>
-      <Text style={[styles.amount, { color: colors.text }]}>-{formatMoney(amount)}</Text>
+      <Text style={[styles.amount, { color: colors.text }]}>{showMinus ? '-' : ''}{formatMoney(amount)}</Text>
     </Pressable>
   );
 }

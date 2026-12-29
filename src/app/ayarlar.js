@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../../components/Screen';
-import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../../components/AccountSheets';
-import Card from '../../components/Card';
-import Divider from '../../components/Divider';
-import Button from '../../components/Button';
-import ReminderSettings from '../../components/ReminderSettings';
-import BiometricSettings from '../../components/BiometricSettings';
-import { AccentPicker, PatternPicker, ThemeGrid } from '../../components/AppearancePicker';
-import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../context/ThemeContext';
-import { DEFAULT_PATTERN, DEFAULT_THEME, spacing } from '../../theme/themes';
+import { router } from 'expo-router';
+import Screen from '../components/Screen';
+import { DeleteAccountSheet, PasswordSheet, ProfileSheet } from '../components/AccountSheets';
+import Card from '../components/Card';
+import Divider from '../components/Divider';
+import Button from '../components/Button';
+import ReminderSettings from '../components/ReminderSettings';
+import BiometricSettings from '../components/BiometricSettings';
+import { AccentPicker, PatternPicker, ThemeGrid } from '../components/AppearancePicker';
+import { useAuth } from '../context/AuthContext';
+import { useAppTheme } from '../context/ThemeContext';
+import { DEFAULT_PATTERN, DEFAULT_THEME, spacing } from '../theme/themes';
 
+// Ayarlar: Özet ekranının sağ üstündeki avatardan açılır.
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
   const { colors, saveAppearance } = useAppTheme();
@@ -30,8 +32,19 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Screen edges={['top']}>
-      <Text style={[styles.title, { color: colors.text }]}>Ayarlar</Text>
+    <Screen>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Geri"
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
+        </Pressable>
+        <Text style={[styles.title, { color: colors.text }]}>Ayarlar</Text>
+      </View>
 
       <Card>
         <View style={styles.profileRow}>
@@ -106,7 +119,14 @@ function Section({ title, subtitle, children }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  title: { fontSize: 28, fontWeight: '800', marginTop: spacing.sm, marginBottom: spacing.lg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  title: { fontSize: 28, fontWeight: '800' },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 22, fontWeight: '800' },

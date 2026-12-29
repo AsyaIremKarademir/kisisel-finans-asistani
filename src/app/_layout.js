@@ -32,6 +32,7 @@ function RootNavigator() {
         {/* Giriş yapılmışsa uygulamanın ana sekmeleri */}
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="ayarlar" options={{ animation: 'slide_from_right' }} />
         </Stack.Protected>
 
         {/* Giriş yapılmamışsa giriş / kayıt ekranları */}

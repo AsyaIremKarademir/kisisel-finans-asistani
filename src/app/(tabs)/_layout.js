@@ -7,7 +7,8 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { syncReminders } from '../../services/reminderService';
 
-// Alt sekme çubuğu: Özet, Bütçe, Beklet, Birikim, Kurlar, Ayarlar.
+// Alt sekme çubuğu: Özet, Bütçe, Beklet, Birikim, Kurlar.
+// Ayarlar, Özet ekranındaki avatardan açılır (bkz. app/ayarlar.js).
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   const db = useSQLiteContext();
@@ -74,15 +75,6 @@ export default function TabsLayout() {
           title: 'Kurlar',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="trending-up-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="ayarlar"
-        options={{
-          title: 'Ayarlar',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
           ),
         }}
       />

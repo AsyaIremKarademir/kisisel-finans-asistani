@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../context/ThemeContext';
 import { spacing } from '../theme/themes';
 
-export default function SectionHeader({ title, subtitle, actionLabel, onAction }) {
+export default function SectionHeader({ title, subtitle, actionLabel, actionIcon = 'add-circle', onAction }) {
   const { colors } = useAppTheme();
   return (
     <View style={styles.row}>
@@ -13,7 +13,7 @@ export default function SectionHeader({ title, subtitle, actionLabel, onAction }
       </View>
       {onAction ? (
         <Pressable onPress={onAction} style={styles.action} hitSlop={8}>
-          <Ionicons name="add-circle" size={20} color={colors.primary} />
+          {actionIcon ? <Ionicons name={actionIcon} size={20} color={colors.primary} /> : null}
           <Text style={[styles.actionText, { color: colors.primary }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}

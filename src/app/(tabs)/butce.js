@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
 import Divider from '../../components/Divider';
@@ -100,6 +101,29 @@ export default function BudgetScreen() {
     getPendingReceiptImage().then(handleReceiptImage).catch(() => {});
   }, [handleReceiptImage]);
 
+  const scanReceipt = useCallback(async () => {
+    if (scanning) return;
+    const source = await askReceiptSource();
+    if (!source) return;
+    await handleReceiptImage(await pickReceiptImage(source));
+  }, [scanning, handleReceiptImage]);
+
+  // Özet'teki kısayollar bu ekranı action ile açar: 'expense' harcama formunu,
+  // 'scan' fiş taramayı başlatır. Parametre hemen silinir ki sekmeye dönünce tekrarlanmasın.
+  const { action } = useLocalSearchParams();
+  useFocusEffect(
+    useCallback(() => {
+      if (!action) return;
+      router.setParams({ action: undefined });
+      if (action === 'expense') {
+        setMonth(currentMonthKey());
+        setForm({ mode: 'expense', item: null });
+      } else if (action === 'scan') {
+        scanReceipt();
+      }
+    }, [action, scanReceipt])
+  );
+
   if (loading || !summary) {
     return (
       <Screen edges={['top']} scroll={false} contentStyle={styles.center}>
@@ -144,13 +168,6 @@ export default function BudgetScreen() {
       deleteReceiptImage(form.item?.receiptFile);
     }
     await reload();
-  }
-
-  async function scanReceipt() {
-    if (scanning) return;
-    const source = await askReceiptSource();
-    if (!source) return;
-    await handleReceiptImage(await pickReceiptImage(source));
   }
 
   function closeForm() {

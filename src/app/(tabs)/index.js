@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import BalanceHero from '../../components/BalanceHero';
 import ProgressBar from '../../components/ProgressBar';
+import QuickActions from '../../components/QuickActions';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
 import SaveRemainingSheet from '../../components/SaveRemainingSheet';
@@ -17,7 +19,7 @@ import { useMonthSummary } from '../../hooks/useMonthSummary';
 import { addSaving } from '../../db/savingsRepository';
 import { categoryTotals } from '../../utils/summaryStats';
 import { shareMonthlyReport } from '../../services/reportService';
-import { currentMonthKey, daysInMonth, formatMoney, formatMonth } from '../../utils/money';
+import { currentMonthKey, formatMoney, formatMonth } from '../../utils/money';
 import { spacing } from '../../theme/themes';
 
 function greeting() {
@@ -43,22 +45,45 @@ export default function HomeScreen() {
 
   return (
     <Screen edges={['top']}>
-      <Text style={[styles.hello, { color: colors.textMuted }]}>{greeting()},</Text>
-      <Text style={[styles.name, { color: colors.text }]}>{firstName} 👋</Text>
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text style={[styles.hello, { color: colors.textMuted }]}>{greeting()},</Text>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+            {firstName} 👋
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => router.navigate('/ayarlar')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Profil ve ayarlar"
+          style={({ pressed }) => [
+            styles.avatar,
+            { backgroundColor: colors.surfaceAlt, borderColor: colors.primary, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Text style={[styles.avatarText, { color: colors.text }]}>
+            {firstName.charAt(0).toLocaleUpperCase('tr-TR')}
+          </Text>
+        </Pressable>
+      </View>
 
       {loading || !summary ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : !summary.hasBudget ? (
-        <Card>
-          <View style={styles.row}>
-            <Ionicons name="wallet-outline" size={22} color={colors.primary} />
-            <Text style={[styles.cardTitle, { color: colors.text }]}>{formatMonth(month)} bütçeni gir</Text>
-          </View>
-          <Text style={[styles.muted, { color: colors.textMuted }]}>
-            Aylık gelirini ve sabit giderlerini girdiğinde kalan paranı burada göreceksin.
-          </Text>
-          <Button title="Bütçeye git" onPress={() => router.navigate('/butce')} style={styles.cta} />
-        </Card>
+        <>
+          <Card>
+            <View style={styles.row}>
+              <Ionicons name="wallet-outline" size={22} color={colors.primary} />
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{formatMonth(month)} bütçeni gir</Text>
+            </View>
+            <Text style={[styles.muted, { color: colors.textMuted }]}>
+              Aylık gelirini ve sabit giderlerini girdiğinde kalan paranı burada göreceksin.
+            </Text>
+            <Button title="Bütçeye git" onPress={() => router.navigate('/butce')} style={styles.cta} />
+          </Card>
+          <QuickActions />
+        </>
       ) : (
         <SummaryContent
           summary={summary}
@@ -91,48 +116,29 @@ function SummaryContent({ summary, history, month, fullName, onSave }) {
       setSharing(false);
     }
   }
-  const spentRatio = summary.income > 0 ? summary.spentTotal / summary.income : 1;
-  const isOver = summary.remaining < 0;
-  const barColor = isOver ? colors.danger : spentRatio > 0.8 ? colors.warning : colors.success;
+
+  function openSave() {
+    if (summary.remaining > 0) setSaveOpen(true);
+    else Alert.alert('Ayrılacak para yok', 'Bu ay bütçenden kalan para olmadığı için birikime para ayıramazsın.');
+  }
 
   const today = new Date().getDate();
-  const daysLeft = daysInMonth(month) - today + 1;
-  const dailyAllowance = !isOver && daysLeft > 0 ? summary.remaining / daysLeft : 0;
-
   const categories = categoryTotals(summary);
   const upcoming = upcomingFixed(summary);
 
   return (
     <>
-      <Card style={styles.heroCard}>
-        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>{formatMonth(month)} · Kalan para</Text>
-        <Text style={[styles.remaining, { color: isOver ? colors.danger : colors.text }]}>
-          {formatMoney(summary.remaining)}
-        </Text>
-        <ProgressBar ratio={spentRatio} color={barColor} />
-        <Text style={[styles.muted, styles.ratioText, { color: colors.textMuted }]}>
-          {`Bütçenin %${Math.round(Math.min(spentRatio, 9.99) * 100)}'i kullanıldı`}
-        </Text>
+      <BalanceHero summary={summary} month={month} />
+      <QuickActions onSave={openSave} />
 
-        <View style={styles.statsRow}>
-          <Stat label="Bütçe" value={summary.income} />
-          <Stat label="Sabit" value={summary.fixedTotal} />
-          <Stat label="Harcama" value={summary.expenseTotal} />
+      {summary.savedTotal > 0 ? (
+        <View style={[styles.row, styles.savedRow]}>
+          <Ionicons name="lock-closed-outline" size={14} color={colors.success} />
+          <Text style={[styles.savedText, { color: colors.textMuted }]}>
+            {`Bu ay birikime ayrılan: ${formatMoney(summary.savedTotal)}`}
+          </Text>
         </View>
-
-        {summary.savedTotal > 0 ? (
-          <View style={[styles.row, styles.savedRow]}>
-            <Ionicons name="lock-closed-outline" size={14} color={colors.success} />
-            <Text style={[styles.savedText, { color: colors.textMuted }]}>
-              {`Bu ay birikime ayrılan: ${formatMoney(summary.savedTotal)}`}
-            </Text>
-          </View>
-        ) : null}
-
-        {summary.remaining > 0 ? (
-          <Button title="Kalan parayı ayır" onPress={() => setSaveOpen(true)} style={styles.cta} />
-        ) : null}
-      </Card>
+      ) : null}
 
       <SaveRemainingSheet
         visible={saveOpen}
@@ -142,30 +148,18 @@ function SummaryContent({ summary, history, month, fullName, onSave }) {
         onClose={() => setSaveOpen(false)}
       />
 
-      <Card>
-        <View style={styles.row}>
-          <Ionicons
-            name={isOver ? 'alert-circle-outline' : 'sunny-outline'}
-            size={22}
-            color={isOver ? colors.danger : colors.warning}
-          />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            {isOver ? 'Bütçeyi aştın' : 'Günlük harcama limitin'}
-          </Text>
-        </View>
-        <Text style={[styles.muted, { color: colors.textMuted }]}>
-          {isOver
-            ? `Bu ay bütçeni ${formatMoney(-summary.remaining)} aştın. Harcamalarını gözden geçirmek isteyebilirsin.`
-            : `Ay sonuna ${daysLeft} gün var. Günde en fazla ${formatMoney(dailyAllowance)} harcayabilirsin.`}
-        </Text>
-      </Card>
-
       {upcoming.length > 0 ? (
         <>
-          <SectionHeader title="Yaklaşan ödemeler" />
+          <SectionHeader
+            title="Yaklaşan ödemeler"
+            actionLabel="Tümü"
+            actionIcon={null}
+            onAction={() => router.navigate('/butce')}
+          />
           <Card>
             {upcoming.map((f) => (
               <ExpenseRow
+                showMinus={false}
                 key={f.id}
                 title={f.name}
                 subtitle={f.dueDay === today ? 'Bugün' : `${f.dueDay - today} gün sonra`}
@@ -180,7 +174,10 @@ function SummaryContent({ summary, history, month, fullName, onSave }) {
 
       {categories.length > 0 ? (
         <>
-          <SectionHeader title="Kategorilere göre" />
+          <SectionHeader
+            title="Kategorilere göre"
+            subtitle={`Sabit ${formatMoney(summary.fixedTotal)} · Harcama ${formatMoney(summary.expenseTotal)}`}
+          />
           <Card>
             <DonutChart data={categories} centerLabel="Bu ay" />
             <View style={styles.catList}>
@@ -234,35 +231,32 @@ function SummaryContent({ summary, history, month, fullName, onSave }) {
   );
 }
 
-function Stat({ label, value }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={styles.stat}>
-      <Text style={[styles.statLabel, { color: colors.textMuted }]}>{label}</Text>
-      <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-        {formatMoney(value)}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  hello: { fontSize: 16, marginTop: spacing.sm },
-  name: { fontSize: 28, fontWeight: '800', marginBottom: spacing.lg },
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  hello: { fontSize: 14 },
+  name: { fontSize: 24, fontWeight: '800' },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 18, fontWeight: '800' },
   loader: { marginTop: spacing.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   cardTitle: { fontSize: 17, fontWeight: '700' },
   muted: { lineHeight: 20 },
   cta: { marginTop: spacing.md },
-  heroCard: { paddingVertical: spacing.lg },
-  cardLabel: { fontSize: 13, fontWeight: '600' },
-  remaining: { fontSize: 36, fontWeight: '800', marginVertical: spacing.sm },
-  ratioText: { marginTop: spacing.sm, fontSize: 13 },
-  statsRow: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
-  stat: { flex: 1 },
-  statLabel: { fontSize: 12, marginBottom: 2 },
-  statValue: { fontSize: 14, fontWeight: '700' },
-  savedRow: { marginTop: spacing.md, marginBottom: 0 },
+  savedRow: { marginBottom: spacing.sm },
   savedText: { fontSize: 13 },
   catList: { marginTop: spacing.lg },
   catRow: { marginBottom: spacing.md },
