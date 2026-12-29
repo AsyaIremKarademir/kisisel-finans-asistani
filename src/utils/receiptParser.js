@@ -34,7 +34,8 @@ const AMOUNT_RE = /(\d{1,3}(?:[.\s]\d{3})+|\d+)[.,]\d{2}(?!\d)/g;
 
 function amountsIn(line) {
   const found = [];
-  for (const match of line.matchAll(AMOUNT_RE)) {
+  // "07.02.2027" gibi bir tarihin başı 7,02 TL sanılmasın diye tarihler önce çıkarılır.
+  for (const match of line.replace(DATE_RE, ' | ').matchAll(AMOUNT_RE)) {
     const value = parseAmount(match[0].replace(/\s/g, ''));
     if (value && value > 0) found.push(value);
   }
