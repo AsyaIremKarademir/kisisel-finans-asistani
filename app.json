@@ -52,6 +52,12 @@
       ]
     ],
     "scheme": "finansasistani",
-    "backgroundColor": "#0B0B0F"
+    "backgroundColor": "#0B0B0F",
+    "extra": {
+      "eas": {
+        "projectId": "c304e555-91e2-4678-a729-1400780eea89"
+      }
+    },
+    "owner": "asyairem"
   }
 }
