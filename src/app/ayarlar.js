@@ -80,7 +80,7 @@ export default function SettingsScreen() {
         <AccentPicker />
       </Section>
 
-      <Section title="Arka plan motifi" subtitle="Ekranların arkasındaki desen">
+      <Section title="Arka plan motifi" subtitle="Ekranların arkasındaki sabit ya da hareketli desen">
         <PatternPicker />
       </Section>
 

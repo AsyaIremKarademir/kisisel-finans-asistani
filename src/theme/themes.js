@@ -163,7 +163,8 @@ export const ACCENTS = [
   '#A29BFE',
 ];
 
-// Arka plan motifleri (SVG desenleri ile çizilir, bkz. components/PatternBackground.js)
+// Arka plan motifleri. Sabit olanlar SVG deseniyle (components/PatternBackground.js),
+// animated olanlar animasyonla (components/AnimatedBackground.js) çizilir.
 export const PATTERNS = {
   duz: { key: 'duz', label: 'Düz' },
   noktali: { key: 'noktali', label: 'Noktalı' },
@@ -171,6 +172,10 @@ export const PATTERNS = {
   kareli: { key: 'kareli', label: 'Kareli' },
   dalgali: { key: 'dalgali', label: 'Dalgalı' },
   elmas: { key: 'elmas', label: 'Elmas' },
+  yildiz: { key: 'yildiz', label: 'Yıldızlar', animated: true },
+  kar: { key: 'kar', label: 'Kar', animated: true },
+  baloncuk: { key: 'baloncuk', label: 'Baloncuk', animated: true },
+  isilti: { key: 'isilti', label: 'Işıltı', animated: true },
 };
 
 export const DEFAULT_PATTERN = 'duz';

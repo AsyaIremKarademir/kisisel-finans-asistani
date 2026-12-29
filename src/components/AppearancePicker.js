@@ -75,12 +75,24 @@ export function AccentPicker() {
   );
 }
 
-// Arka plan motifi seçimi
+// Arka plan motifi seçimi: sabit ve hareketli motifler ayrı gruplarda.
 export function PatternPicker() {
+  const { colors } = useAppTheme();
+  const all = Object.values(PATTERNS);
+  return (
+    <>
+      <PatternGrid patterns={all.filter((p) => !p.animated)} />
+      <Text style={[styles.groupLabel, { color: colors.textMuted }]}>Hareketli</Text>
+      <PatternGrid patterns={all.filter((p) => p.animated)} wide />
+    </>
+  );
+}
+
+function PatternGrid({ patterns, wide = false }) {
   const { patternKey, saveAppearance, colors } = useAppTheme();
   return (
     <View style={styles.grid}>
-      {Object.values(PATTERNS).map((p) => {
+      {patterns.map((p) => {
         const selected = p.key === patternKey;
         return (
           <Pressable
@@ -88,6 +100,7 @@ export function PatternPicker() {
             onPress={() => saveAppearance({ pattern: p.key })}
             style={[
               styles.patternTile,
+              wide && styles.patternTileWide,
               {
                 backgroundColor: colors.background,
                 borderColor: selected ? colors.primary : colors.border,
@@ -97,7 +110,7 @@ export function PatternPicker() {
             accessibilityState={{ selected }}
             accessibilityLabel={p.label}
           >
-            <PatternBackground pattern={p.key} color={colors.text} opacity={0.35} />
+            <PatternBackground pattern={p.key} color={colors.text} opacity={0.35} preview />
             <View style={[styles.patternLabel, { backgroundColor: colors.surface }]}>
               <Text style={{ color: colors.text, fontWeight: '600', fontSize: 12 }}>{p.label}</Text>
             </View>
@@ -148,5 +161,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 6,
   },
+  patternTileWide: { width: '48%', height: 96 },
+  groupLabel: { fontSize: 13, fontWeight: '700', marginTop: spacing.md, marginBottom: spacing.sm },
   patternLabel: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
 });

@@ -1,5 +1,7 @@
 import { StyleSheet } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
+import AnimatedBackground from './AnimatedBackground';
+import { PATTERNS } from '../theme/themes';
 
 // Seçilen motifi ekranın arkasına, yazıları rahatsız etmeyecek kadar silik çizer.
 function PatternTile({ id, pattern, color }) {
@@ -39,8 +41,9 @@ function PatternTile({ id, pattern, color }) {
   }
 }
 
-export default function PatternBackground({ pattern, color, opacity = 0.09, style }) {
+export default function PatternBackground({ pattern, color, opacity = 0.09, style, preview = false }) {
   if (!pattern || pattern === 'duz') return null;
+  if (PATTERNS[pattern]?.animated) return <AnimatedBackground key={pattern} pattern={pattern} preview={preview} />;
   const id = `motif-${pattern}`;
   return (
     <Svg style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
