@@ -128,10 +128,34 @@ const MIGRATIONS = [
   `
   ALTER TABLE savings ADD COLUMN wish_id INTEGER REFERENCES wishlist(id) ON DELETE SET NULL;
   `,
+
+  // 11: Taksitli alışverişler (aylık taksitler plandan hesaplanır, bkz. utils/installments.js)
+  `
+  CREATE TABLE IF NOT EXISTS installments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    total_amount REAL NOT NULL,
+    installment_count INTEGER NOT NULL,
+    first_month TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'kredi',
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_installments_user ON installments (user_id);
+  `,
+
+  // 12: Taksitli alışverişte peşin ödenen tutar ve ödendiği ay (peşinat yoksa 0 ve NULL)
+  `
+  ALTER TABLE installments ADD COLUMN down_payment REAL NOT NULL DEFAULT 0;
+  ALTER TABLE installments ADD COLUMN down_payment_month TEXT;
+  `,
 ];
 
 // Uygulamanın oluşturduğu tablolar (bağımlı olanlar önce).
 const APP_TABLES = [
+  'installments',
   'wishlist',
   'savings',
   'expenses',

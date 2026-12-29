@@ -176,7 +176,13 @@ function SummaryContent({ summary, history, month, fullName, onSave }) {
         <>
           <SectionHeader
             title="Kategorilere göre"
-            subtitle={`Sabit ${formatMoney(summary.fixedTotal)} · Harcama ${formatMoney(summary.expenseTotal)}`}
+            subtitle={[
+              `Sabit ${formatMoney(summary.fixedTotal)}`,
+              summary.installmentTotal > 0 && `Taksit ${formatMoney(summary.installmentTotal)}`,
+              `Harcama ${formatMoney(summary.expenseTotal)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <Card>
             <DonutChart data={categories} centerLabel="Bu ay" />

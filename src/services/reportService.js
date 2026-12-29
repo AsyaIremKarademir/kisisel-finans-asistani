@@ -135,6 +135,15 @@ export function buildReportHtml(summary, { fullName } = {}) {
     detail: f.dueDay ? `Her ayın ${f.dueDay}. günü` : getCategory(f.category).label,
   }))}
 
+  ${
+    summary.installments.length > 0
+      ? itemTable('Taksitler', summary.installments, '', (t) => ({
+          name: t.title,
+          detail: `${t.isDownPayment ? 'Peşinat' : `${t.no}/${t.count}. taksit`} · ${getCategory(t.category).label}`,
+        }))
+      : ''
+  }
+
   ${itemTable('Harcamalar', summary.expenses, 'Bu ay harcama girilmedi.', (e) => ({
     name: e.title,
     detail: `${formatDay(e.spentOn)} · ${getCategory(e.category).label}`,

@@ -11,6 +11,11 @@ export function formatMoney(value) {
   return currencyFormatter.format(Number.isFinite(value) ? value : 0);
 }
 
+// Kuruşa yuvarlar; toplama sırasında oluşan 0,0000001 gibi farkları temizler.
+export function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
 // Kur değeri: küçük değerlerde 4, büyüklerde 2 ondalık. currency 'USD' ise $ ile gösterilir.
 export function formatRate(value, { currency = 'TRY', digits } = {}) {
   if (value === null || value === undefined) return '—';

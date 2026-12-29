@@ -13,6 +13,8 @@ export default function BudgetOverviewCard({ summary, onPress }) {
   const { hasBudget, income, spentTotal, remaining } = summary;
   const isOver = remaining < 0;
   const ratio = income > 0 ? spentTotal / income : 1;
+  // Beş kalem tek satıra sığmaz; 3 + 2 olarak iki satıra bölünür.
+  const wrapStats = summary.installmentTotal > 0 && summary.savedTotal > 0;
   const barColor = isOver ? colors.danger : ratio > 0.8 ? colors.warning : colors.primary;
 
   return (
@@ -42,11 +44,13 @@ export default function BudgetOverviewCard({ summary, onPress }) {
         {hasBudget ? (
           <>
             <ProgressBar ratio={ratio} color={barColor} height={8} />
-            <View style={styles.stats}>
-              <Stat label="Sabit" value={summary.fixedTotal} />
-              <Stat label="Harcama" value={summary.expenseTotal} />
-              {summary.savedTotal > 0 ? <Stat label="Birikim" value={summary.savedTotal} /> : null}
+            <View style={[styles.stats, wrapStats && styles.statsWrap]}>
+              <Stat wide={wrapStats} label="Sabit" value={summary.fixedTotal} />
+              {summary.installmentTotal > 0 ? <Stat wide={wrapStats} label="Taksit" value={summary.installmentTotal} /> : null}
+              <Stat wide={wrapStats} label="Harcama" value={summary.expenseTotal} />
+              {summary.savedTotal > 0 ? <Stat wide={wrapStats} label="Birikim" value={summary.savedTotal} /> : null}
               <Stat
+                wide={wrapStats}
                 label={isOver ? 'Aşım' : 'Kalan'}
                 value={Math.abs(remaining)}
                 color={isOver ? colors.danger : colors.success}
@@ -59,10 +63,10 @@ export default function BudgetOverviewCard({ summary, onPress }) {
   );
 }
 
-function Stat({ label, value, color }) {
+function Stat({ label, value, color, wide }) {
   const { colors } = useAppTheme();
   return (
-    <View style={styles.flex}>
+    <View style={wide ? styles.statWide : styles.flex}>
       <Text style={[styles.statLabel, { color: colors.textMuted }]}>{label}</Text>
       <Text style={[styles.statValue, { color: color ?? colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
         {formatMoney(value)}
@@ -78,6 +82,8 @@ const styles = StyleSheet.create({
   income: { fontSize: 26, fontWeight: '800', marginBottom: spacing.sm + 2 },
   empty: { fontSize: 18, fontWeight: '700' },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md - 4 },
+  statsWrap: { flexWrap: 'wrap' },
+  statWide: { flexBasis: '30%' },
   statLabel: { fontSize: 12, marginBottom: 2 },
   statValue: { fontSize: 14, fontWeight: '700' },
 });

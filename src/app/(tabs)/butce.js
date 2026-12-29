@@ -12,6 +12,7 @@ import ExpenseRow from '../../components/ExpenseRow';
 import ExpenseFilters from '../../components/ExpenseFilters';
 import ExpenseFormSheet from '../../components/ExpenseFormSheet';
 import FixedExpensesCard from '../../components/FixedExpensesCard';
+import InstallmentsLinkCard from '../../components/InstallmentsLinkCard';
 import IncomeFormSheet from '../../components/IncomeFormSheet';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useMonthSummary } from '../../hooks/useMonthSummary';
@@ -197,6 +198,8 @@ export default function BudgetScreen() {
         onAdd={() => setForm({ mode: 'fixed', item: null })}
         onSelect={(item) => setForm({ mode: 'fixed', item })}
       />
+
+      <InstallmentsLinkCard items={summary.installments} total={summary.installmentTotal} month={month} />
 
       {/* Bu ayki harcamalar */}
       <SectionHeader

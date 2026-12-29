@@ -15,6 +15,12 @@ export default function QuickActions({ onSave }) {
     <View style={styles.row}>
       <ActionButton icon="add" label="Harcama" hint="Harcama ekle" onPress={() => openBudget('expense')} />
       <ActionButton icon="camera-outline" label="Fiş tara" onPress={() => openBudget('scan')} />
+      <ActionButton
+        icon="card-outline"
+        label="Taksit"
+        hint="Taksitler ve aylık ekstre"
+        onPress={() => router.navigate('/taksitler')}
+      />
       {onSave ? (
         <ActionButton icon="wallet-outline" label="Ayır" hint="Kalan parayı birikime ayır" onPress={onSave} />
       ) : null}

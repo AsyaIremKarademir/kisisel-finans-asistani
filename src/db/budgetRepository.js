@@ -1,7 +1,14 @@
 // Bütçe, sabit gider ve harcama tablolarıyla ilgili veritabanı işlemleri.
 // "month" alanı her zaman "YYYY-AA" biçimindedir (ör. 2026-12).
 
+import { listInstallmentPlans } from './installmentRepository';
 import { getMonthSavedTotal } from './savingsRepository';
+import { installmentsDueIn } from '../utils/installments';
+import { roundMoney } from '../utils/money';
+
+function sumAmounts(items) {
+  return items.reduce((sum, item) => sum + item.amount, 0);
+}
 
 // ---- Aylık gelir / bütçe ----
 
@@ -127,11 +134,11 @@ export async function listReceiptFiles(db, userId) {
 
 // ---- Geçmiş aylar (grafik için) ----
 
-// Verilen aylar için gelir ve toplam gider. Sabit giderler her aya eklenir.
+// Verilen aylar için gelir ve toplam gider. Sabit giderler her aya, taksitler kendi aylarına eklenir.
 export async function getMonthlyHistory(db, userId, months) {
   if (months.length === 0) return [];
   const placeholders = months.map(() => '?').join(',');
-  const [incomes, spent, fixedRow] = await Promise.all([
+  const [incomes, spent, fixedRow, plans] = await Promise.all([
     db.getAllAsync(
       `SELECT month, income FROM budgets WHERE user_id = ? AND month IN (${placeholders})`,
       [userId, ...months]
@@ -144,6 +151,7 @@ export async function getMonthlyHistory(db, userId, months) {
     db.getFirstAsync('SELECT COALESCE(SUM(amount), 0) AS total FROM fixed_expenses WHERE user_id = ?', [
       userId,
     ]),
+    listInstallmentPlans(db, userId),
   ]);
   const incomeBy = Object.fromEntries(incomes.map((r) => [r.month, r.income]));
   const spentBy = Object.fromEntries(spent.map((r) => [r.month, r.total]));
@@ -154,7 +162,8 @@ export async function getMonthlyHistory(db, userId, months) {
       month,
       income: incomeBy[month] ?? 0,
       // Hiç veri olmayan aylarda sabit gideri de gösterme
-      spent: hasData ? (spentBy[month] ?? 0) + fixedRow.total : 0,
+      spent:
+        (hasData ? (spentBy[month] ?? 0) + fixedRow.total : 0) + sumAmounts(installmentsDueIn(plans, month)),
     };
   });
 }
@@ -162,16 +171,20 @@ export async function getMonthlyHistory(db, userId, months) {
 // ---- Özet ----
 
 export async function getMonthSummary(db, userId, month) {
-  const [income, suggestedIncome, fixed, expenses, savedTotal] = await Promise.all([
+  const [income, suggestedIncome, fixed, plans, expenses, savedTotal] = await Promise.all([
     getMonthlyIncome(db, userId, month),
     getLatestIncomeBefore(db, userId, month),
     listFixedExpenses(db, userId),
+    listInstallmentPlans(db, userId),
     listExpenses(db, userId, month),
     getMonthSavedTotal(db, userId, month),
   ]);
 
-  const fixedTotal = fixed.reduce((sum, f) => sum + f.amount, 0);
-  const expenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const fixedTotal = sumAmounts(fixed);
+  const installments = installmentsDueIn(plans, month);
+  const installmentTotal = sumAmounts(installments);
+  const expenseTotal = sumAmounts(expenses);
+  const spentTotal = fixedTotal + installmentTotal + expenseTotal;
   const hasBudget = income !== null;
   const effectiveIncome = income ?? 0;
 
@@ -181,12 +194,14 @@ export async function getMonthSummary(db, userId, month) {
     income: effectiveIncome,
     suggestedIncome,
     fixed,
+    installments,
     expenses,
     fixedTotal,
+    installmentTotal,
     expenseTotal,
-    spentTotal: fixedTotal + expenseTotal,
+    spentTotal,
     // Birikime ayrılan para harcama sayılmaz ama kalan paradan düşülür.
     savedTotal,
-    remaining: effectiveIncome - fixedTotal - expenseTotal - savedTotal,
+    remaining: roundMoney(effectiveIncome - spentTotal - savedTotal),
   };
 }
