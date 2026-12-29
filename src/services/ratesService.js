@@ -35,13 +35,14 @@ function parseTrNumber(text) {
   return Number.isFinite(value) ? value : null;
 }
 
-async function fetchJson(url, timeoutMs = 10000) {
+async function fetchJson(url, { timeoutMs = 10000, bustCache = true } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   // Truncgil yanıtı 10 yıllık Cache-Control ile geliyor; React Native'in HTTP önbelleği
   // aynı URL için eski yanıtı döndürmesin diye her istekte benzersiz bir parametre eklenir.
+  // Gold-API bilmediği parametrede 404 döndürdüğü için orada bustCache kapatılır.
   const separator = url.includes('?') ? '&' : '?';
-  const freshUrl = `${url}${separator}_=${Date.now()}`;
+  const freshUrl = bustCache ? `${url}${separator}_=${Date.now()}` : url;
   try {
     const res = await fetch(freshUrl, {
       signal: controller.signal,
@@ -79,7 +80,7 @@ async function fetchPrimary() {
 async function fetchFallback() {
   const [fx, gold] = await Promise.all([
     fetchJson(FALLBACK_FX_URL),
-    fetchJson(FALLBACK_GOLD_URL).catch(() => null),
+    fetchJson(FALLBACK_GOLD_URL, { bustCache: false }).catch(() => null),
   ]);
   if (fx.result !== 'success') throw new Error('Yedek kur kaynağı yanıt vermedi.');
 
