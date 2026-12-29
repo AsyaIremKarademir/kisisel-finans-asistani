@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import IconBadge from './IconBadge';
 import { useAppTheme } from '../context/ThemeContext';
 import { formatChangePct, formatRate } from '../utils/money';
-import { spacing } from '../theme/themes';
+import { radius, spacing } from '../theme/themes';
 
 const GOLD = '#E6B422';
 
@@ -43,11 +43,9 @@ export default function RateRow({ item }) {
           {formatRate(item.sell, { currency: item.currency })}
         </Text>
         {change !== null && change !== undefined ? (
-          <View style={styles.changeRow}>
+          <View style={[styles.changeChip, { backgroundColor: `${changeColor}26` }]}>
             <Ionicons name={changeIcon} size={12} color={changeColor} />
-            <Text style={[styles.change, { color: changeColor }]}>
-              %{formatChangePct(change)}
-            </Text>
+            <Text style={[styles.change, { color: changeColor }]}>%{formatChangePct(change)}</Text>
           </View>
         ) : null}
       </View>
@@ -63,6 +61,14 @@ const styles = StyleSheet.create({
   sub: { fontSize: 12, marginTop: 2 },
   right: { alignItems: 'flex-end' },
   sell: { fontSize: 15, fontWeight: '700' },
-  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 },
-  change: { fontSize: 12, fontWeight: '600' },
+  changeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginTop: 4,
+  },
+  change: { fontSize: 12, fontWeight: '700' },
 });

@@ -113,7 +113,8 @@ export function daysInMonth(monthKey) {
   return new Date(y, m, 0).getDate();
 }
 
-function dayKey(date) {
+// Date → "YYYY-AA-GG"
+export function dayKey(date) {
   return `${currentMonthKey(date)}-${pad(date.getDate())}`;
 }
 

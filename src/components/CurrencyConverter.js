@@ -4,14 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import Card from './Card';
 import TextField from './TextField';
 import { useAppTheme } from '../context/ThemeContext';
-import { formatAmountInput, parseAmount, formatMoney } from '../utils/money';
+import { formatAmountInput, parseAmount, formatMoney, formatRate } from '../utils/money';
 import { radius, spacing } from '../theme/themes';
 
 // TL ↔ döviz / altın çevirici. Ons (USD bazlı) hariç tüm kalemler TL karşılığıyla hesaplanır.
-export default function CurrencyConverter({ items }) {
+// Seçili kur dışarıdan yönetilir; ana karttan da değiştirilebilir.
+export default function CurrencyConverter({ items, selectedKey, onSelect }) {
   const { colors } = useAppTheme();
   const options = useMemo(() => items.filter((i) => i.currency !== 'USD'), [items]);
-  const [selectedKey, setSelectedKey] = useState(options[0]?.key);
   const [amount, setAmount] = useState('1');
   const [fromTry, setFromTry] = useState(false);
 
@@ -35,7 +35,9 @@ export default function CurrencyConverter({ items }) {
           return (
             <Pressable
               key={o.key}
-              onPress={() => setSelectedKey(o.key)}
+              onPress={() => onSelect(o.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               style={[
                 styles.chip,
                 {
@@ -74,7 +76,12 @@ export default function CurrencyConverter({ items }) {
         <Text style={{ color: colors.textMuted, fontSize: 13 }}>
           {fromTry ? `${selected.label} karşılığı` : 'Türk Lirası karşılığı'}
         </Text>
-        <Text style={[styles.resultValue, { color: colors.text }]}>{resultText}</Text>
+        <Text style={[styles.resultValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+          {resultText}
+        </Text>
+        <Text style={[styles.rateInfo, { color: colors.textMuted }]}>
+          {`1 ${selected.group === 'altin' ? selected.label : selected.short} = ${formatRate(selected.sell)} (satış)`}
+        </Text>
       </View>
     </Card>
   );
@@ -96,5 +103,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   result: { borderRadius: radius.md, padding: spacing.md },
-  resultValue: { fontSize: 22, fontWeight: '800', marginTop: 4 },
+  rateInfo: { fontSize: 12, marginTop: 4 },
+  resultValue: { fontSize: 26, fontWeight: '800', marginTop: 4 },
 });
