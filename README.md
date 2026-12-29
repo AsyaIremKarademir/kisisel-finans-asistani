@@ -81,6 +81,38 @@ Terminaldeki QR kodu Android'de Expo Go ile, iPhone'da kamerayla okut.
 
 Anahtar olmadan da uygulamanın geri kalanı çalışır; harcamalar elle girilir.
 
+### Android APK (isteğe bağlı)
+
+Uygulama, Expo Go olmadan çalışan bir APK olarak da kurulabilir. Derleme Expo'nun sunucularında yapılır; ücretsiz bir [Expo hesabı](https://expo.dev/signup) yeterlidir.
+
+1. Expo hesabına giriş yap:
+
+   ```bash
+   npx eas-cli@latest login
+   ```
+
+2. Projeyi kendi hesabında derleyeceksen `app.json` içindeki `owner` ve `extra.eas.projectId` alanlarını sil, sonra projeyi hesabına bağla:
+
+   ```bash
+   npx eas-cli@latest init
+   ```
+
+3. Fiş taramayı kullanacaksan OCR anahtarını Expo'ya ekle (`.env.local` buluta gönderilmez):
+
+   ```bash
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_OCR_SPACE_API_KEY --value anahtarın --environment preview --visibility sensitive
+   ```
+
+4. APK'yı derle:
+
+   ```bash
+   npx eas-cli@latest build -p android --profile preview
+   ```
+
+5. Derleme bitince verilen bağlantıyı Android telefonunda aç, APK'yı indir ve kur. Telefon sorarsa bilinmeyen kaynaktan yükleme izni ver.
+
+> OCR anahtarı APK'nın içine gömülür. Anahtarla derlediğin APK'yı herkese açık paylaşma.
+
 ## Proje yapısı
 
 ```
