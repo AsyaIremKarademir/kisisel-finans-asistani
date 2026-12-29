@@ -112,3 +112,14 @@ export function daysInMonth(monthKey) {
   const [y, m] = monthKey.split('-').map(Number);
   return new Date(y, m, 0).getDate();
 }
+
+function dayKey(date) {
+  return `${currentMonthKey(date)}-${pad(date.getDate())}`;
+}
+
+// "Bugün", "Dün" ya da "12 Aralık"
+export function formatRelativeDay(key, now = new Date()) {
+  if (key === dayKey(now)) return 'Bugün';
+  if (key === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Dün';
+  return formatDay(key);
+}

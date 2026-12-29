@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Screen from '../../components/Screen';
+import BudgetOverviewCard from '../../components/BudgetOverviewCard';
+import Button from '../../components/Button';
 import Card from '../../components/Card';
 import Divider from '../../components/Divider';
-import IconBadge from '../../components/IconBadge';
 import MonthSwitcher from '../../components/MonthSwitcher';
 import SectionHeader from '../../components/SectionHeader';
 import ExpenseRow from '../../components/ExpenseRow';
 import ExpenseFilters from '../../components/ExpenseFilters';
 import ExpenseFormSheet from '../../components/ExpenseFormSheet';
+import FixedExpensesCard from '../../components/FixedExpensesCard';
 import IncomeFormSheet from '../../components/IncomeFormSheet';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useMonthSummary } from '../../hooks/useMonthSummary';
@@ -28,8 +29,8 @@ import { askReceiptSource, getPendingReceiptImage, pickReceiptImage } from '../.
 import { OcrError, readReceiptText } from '../../services/ocrService';
 import { parseReceipt } from '../../utils/receiptParser';
 import { deleteReceiptImage, getReceiptUri, saveReceiptImage } from '../../services/receiptStorage';
-import { currentMonthKey, formatDay, formatMoney } from '../../utils/money';
-import { filterExpenses } from '../../utils/expenseFilters';
+import { currentMonthKey, formatDay, formatMoney, formatRelativeDay } from '../../utils/money';
+import { filterExpenses, groupExpenses } from '../../utils/expenseFilters';
 import { radius, spacing } from '../../theme/themes';
 
 export default function BudgetScreen() {
@@ -51,6 +52,7 @@ export default function BudgetScreen() {
     () => filterExpenses(expenses ?? [], { query, category, sort }),
     [expenses, query, category, sort]
   );
+  const sections = useMemo(() => groupExpenses(visibleExpenses, sort), [visibleExpenses, sort]);
   const visibleTotal = useMemo(
     () => visibleExpenses.reduce((sum, e) => sum + e.amount, 0),
     [visibleExpenses]
@@ -182,54 +184,19 @@ export default function BudgetScreen() {
 
   const hasExpenses = summary.expenses.length > 0;
 
-  // Liste başlığı: ay seçimi, gelir, sabit giderler ve harcama filtreleri
+  // Liste başlığı: ay seçimi, bütçe özeti, sabit giderler ve harcama filtreleri
   const listHeader = (
     <>
       <Text style={[styles.title, { color: colors.text }]}>Bütçe</Text>
       <MonthSwitcher month={month} onChange={setMonth} />
 
-      {/* Aylık gelir */}
-      <Pressable onPress={() => setIncomeOpen(true)}>
-        <Card style={styles.incomeCard}>
-          <View style={styles.flex}>
-            <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Aylık bütçe</Text>
-            {summary.hasBudget ? (
-              <Text style={[styles.incomeValue, { color: colors.text }]}>{formatMoney(summary.income)}</Text>
-            ) : (
-              <Text style={[styles.incomeEmpty, { color: colors.primary }]}>Bu ay için bütçe gir</Text>
-            )}
-          </View>
-          <IconBadge backgroundColor={colors.surfaceAlt}>
-            <Ionicons name="create-outline" size={20} color={colors.primary} />
-          </IconBadge>
-        </Card>
-      </Pressable>
-
-      {/* Sabit giderler */}
-      <SectionHeader
-        title="Sabit giderler"
-        subtitle={`Her ay toplam ${formatMoney(summary.fixedTotal)}`}
-        actionLabel="Ekle"
-        onAction={() => setForm({ mode: 'fixed', item: null })}
+      <BudgetOverviewCard summary={summary} onPress={() => setIncomeOpen(true)} />
+      <FixedExpensesCard
+        items={summary.fixed}
+        total={summary.fixedTotal}
+        onAdd={() => setForm({ mode: 'fixed', item: null })}
+        onSelect={(item) => setForm({ mode: 'fixed', item })}
       />
-      <Card>
-        {summary.fixed.length === 0 ? (
-          <EmptyText text="Kira, fatura, abonelik gibi her ay ödediğin giderleri ekle." />
-        ) : (
-          summary.fixed.map((f, i) => (
-            <View key={f.id}>
-              {i > 0 ? <Divider /> : null}
-              <ExpenseRow
-                title={f.name}
-                subtitle={f.dueDay ? `Her ayın ${f.dueDay}. günü` : undefined}
-                amount={f.amount}
-                category={f.category}
-                onPress={() => setForm({ mode: 'fixed', item: f })}
-              />
-            </View>
-          ))
-        )}
-      </Card>
 
       {/* Bu ayki harcamalar */}
       <SectionHeader
@@ -239,29 +206,21 @@ export default function BudgetScreen() {
             ? `${visibleExpenses.length} sonuç · toplam ${formatMoney(visibleTotal)}`
             : `Bu ay toplam ${formatMoney(summary.expenseTotal)}`
         }
-        actionLabel="Ekle"
-        onAction={() => setForm({ mode: 'expense', item: null })}
       />
-      <Pressable onPress={scanReceipt} disabled={scanning}>
-        <Card style={[styles.scanCard, scanning && styles.scanCardBusy]}>
-          <IconBadge backgroundColor={colors.surfaceAlt}>
-            {scanning ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Ionicons name="camera-outline" size={20} color={colors.primary} />
-            )}
-          </IconBadge>
-          <View style={styles.flex}>
-            <Text style={[styles.scanTitle, { color: colors.text }]}>
-              {scanning ? 'Fiş okunuyor…' : 'Fiş veya fatura tara'}
-            </Text>
-            <Text style={[styles.scanSubtitle, { color: colors.textMuted }]}>
-              Market fişi, doğalgaz, su, elektrik faturası
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
+      <View style={styles.actions}>
+        <Button
+          title="Harcama ekle"
+          onPress={() => setForm({ mode: 'expense', item: null })}
+          style={styles.action}
+        />
+        <Button
+          title="Fiş tara"
+          variant="secondary"
+          loading={scanning}
+          onPress={scanReceipt}
+          style={styles.action}
+        />
+      </View>
       {hasExpenses ? (
         <ExpenseFilters
           query={query}
@@ -290,10 +249,20 @@ export default function BudgetScreen() {
     </Card>
   );
 
-  // Her satır, kartın bir parçası gibi görünsün diye ilk ve son satırın köşeleri yuvarlatılır.
-  function renderExpense({ item, index }) {
+  function renderDayHeader({ section }) {
+    if (!section.day) return null;
+    return (
+      <View style={styles.dayHeader}>
+        <Text style={[styles.dayLabel, { color: colors.text }]}>{formatRelativeDay(section.day)}</Text>
+        <Text style={[styles.dayTotal, { color: colors.textMuted }]}>{formatMoney(section.total)}</Text>
+      </View>
+    );
+  }
+
+  // Her günün satırları tek bir kart gibi görünsün diye ilk ve son satırın köşeleri yuvarlatılır.
+  function renderExpense({ item, index, section }) {
     const isFirst = index === 0;
-    const isLast = index === visibleExpenses.length - 1;
+    const isLast = index === section.data.length - 1;
     return (
       <View
         style={[
@@ -305,7 +274,8 @@ export default function BudgetScreen() {
       >
         <ExpenseRow
           title={item.title}
-          subtitle={formatDay(item.spentOn)}
+          // Gün başlıkta yazıyorsa satırda kategori adı gösterilir.
+          subtitle={section.day ? undefined : formatDay(item.spentOn)}
           amount={item.amount}
           category={item.category}
           hasReceipt={!!item.receiptFile}
@@ -317,10 +287,12 @@ export default function BudgetScreen() {
 
   return (
     <Screen edges={['top']} scroll={false} contentStyle={styles.noPadding}>
-      <FlatList
-        data={visibleExpenses}
+      <SectionList
+        sections={sections}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderExpense}
+        renderSectionHeader={renderDayHeader}
+        stickySectionHeadersEnabled={false}
         ItemSeparatorComponent={ExpenseSeparator}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={listEmpty}
@@ -373,17 +345,19 @@ function EmptyText({ text }) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 28, fontWeight: '800', marginTop: spacing.sm, marginBottom: spacing.md },
-  incomeCard: { flexDirection: 'row', alignItems: 'center' },
-  cardLabel: { fontSize: 13, fontWeight: '600', marginBottom: 4 },
-  incomeValue: { fontSize: 26, fontWeight: '800' },
-  incomeEmpty: { fontSize: 18, fontWeight: '700' },
-  scanCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  scanCardBusy: { opacity: 0.6 },
-  scanTitle: { fontSize: 15, fontWeight: '700' },
-  scanSubtitle: { fontSize: 13, marginTop: 2 },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  action: { flex: 1, paddingHorizontal: spacing.sm },
+  dayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  dayLabel: { fontSize: 14, fontWeight: '700' },
+  dayTotal: { fontSize: 13, fontWeight: '600' },
   empty: { paddingVertical: spacing.sm, lineHeight: 20 },
   clearFilters: { fontWeight: '700', paddingBottom: spacing.xs },
   noPadding: { padding: 0 },
