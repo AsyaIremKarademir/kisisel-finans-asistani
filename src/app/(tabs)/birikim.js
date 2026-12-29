@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -6,16 +6,22 @@ import { useSQLiteContext } from 'expo-sqlite';
 import Screen from '../../components/Screen';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import Divider from '../../components/Divider';
 import IconBadge from '../../components/IconBadge';
+import SaveRemainingSheet from '../../components/SaveRemainingSheet';
+import SavingsHero from '../../components/SavingsHero';
+import SavingsBarChart from '../../components/charts/SavingsBarChart';
 import TextField from '../../components/TextField';
 import SectionHeader from '../../components/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { checkUserPassword } from '../../db/userRepository';
+import { useMonthSummary } from '../../hooks/useMonthSummary';
 import { useBiometricSupport } from '../../hooks/useBiometricSupport';
 import { authenticateBiometric } from '../../services/biometricService';
-import { deleteSaving, listSavings } from '../../db/savingsRepository';
-import { formatDay, formatMoney, formatMonth } from '../../utils/money';
+import { addSaving, deleteSaving, listSavings } from '../../db/savingsRepository';
+import { currentMonthKey, formatDay, formatMoney, formatMonth } from '../../utils/money';
+import { savingsStats } from '../../utils/savingsStats';
 import { spacing } from '../../theme/themes';
 
 // Birikim bölümü: hesap şifresiyle açılır. Sekmeden çıkınca ya da uygulama
@@ -53,6 +59,10 @@ function LockedView({ onUnlock }) {
   const { colors } = useAppTheme();
   const support = useBiometricSupport();
   const canUseBiometric = biometricEnabled && Boolean(support?.available);
+  // Parmak izi desteği okunana kadar şifre alanı bir an görünüp kaybolmasın.
+  const checkingSupport = biometricEnabled && support === null;
+  const [wantsPassword, setWantsPassword] = useState(false);
+  const showPassword = !checkingSupport && (wantsPassword || !canUseBiometric);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -93,31 +103,49 @@ function LockedView({ onUnlock }) {
   return (
     <View style={styles.lockedWrap}>
       <View style={[styles.lockIcon, { backgroundColor: colors.surfaceAlt }]}>
-        <Ionicons name="lock-closed" size={32} color={colors.primary} />
+        <Ionicons name={canUseBiometric ? support.icon : 'lock-closed'} size={36} color={colors.primary} />
       </View>
       <Text style={[styles.title, styles.center, { color: colors.text }]}>Birikim kilitli</Text>
       <Text style={[styles.muted, styles.center, styles.lockText, { color: colors.textMuted }]}>
-        Birikimlerini görmek için hesabına giriş yaptığın şifreyi gir.
+        {canUseBiometric
+          ? `Birikimlerini görmek için ${support.label.toLocaleLowerCase('tr-TR')} doğrulaması yap.`
+          : 'Birikimlerini görmek için hesabına giriş yaptığın şifreyi gir.'}
       </Text>
-      <TextField
-        label="Şifre"
-        icon="lock-closed-outline"
-        value={password}
-        onChangeText={(t) => {
-          setPassword(t);
-          setError(null);
-        }}
-        error={error}
-        secure
-        autoCapitalize="none"
-        onSubmitEditing={handleUnlock}
-        returnKeyType="done"
-      />
-      <Button title="Kilidi aç" onPress={handleUnlock} loading={checking} />
       {canUseBiometric ? (
-        <Pressable onPress={promptBiometric} style={styles.bioLink} hitSlop={8} accessibilityRole="button">
-          <Ionicons name={support.icon} size={22} color={colors.primary} />
-          <Text style={[styles.lockButtonText, { color: colors.primary }]}>{`${support.label} ile aç`}</Text>
+        <Button title={`${support.label} ile aç`} onPress={promptBiometric} style={styles.bioButton} />
+      ) : null}
+      {showPassword ? (
+        <>
+          <TextField
+            label="Şifre"
+            icon="lock-closed-outline"
+            value={password}
+            onChangeText={(t) => {
+              setPassword(t);
+              setError(null);
+            }}
+            error={error}
+            secure
+            autoFocus={wantsPassword}
+            autoCapitalize="none"
+            onSubmitEditing={handleUnlock}
+            returnKeyType="done"
+          />
+          <Button
+            title="Kilidi aç"
+            variant={canUseBiometric ? 'secondary' : 'primary'}
+            onPress={handleUnlock}
+            loading={checking}
+          />
+        </>
+      ) : canUseBiometric ? (
+        <Pressable
+          onPress={() => setWantsPassword(true)}
+          style={styles.passwordLink}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.lockButtonText, { color: colors.primary }]}>Şifreyle aç</Text>
         </Pressable>
       ) : null}
     </View>
@@ -125,15 +153,16 @@ function LockedView({ onUnlock }) {
 }
 
 function SavingsContent({ onLock }) {
-  const db = useSQLiteContext();
-  const { user } = useAuth();
+  const month = currentMonthKey();
+  const { summary, reload, db, userId } = useMonthSummary(month);
   const { colors } = useAppTheme();
   const [items, setItems] = useState(null);
-  const userId = user?.id;
+  const [saveOpen, setSaveOpen] = useState(false);
+  const stats = useMemo(() => savingsStats(items ?? [], month), [items, month]);
 
   const [version, setVersion] = useState(0);
 
-  // Kilit açılınca ve bir kayıt geri alınınca (version artar) listeyi yükle.
+  // Kilit açılınca, para ayrılınca ve bir kayıt geri alınınca (version artar) listeyi yükle.
   useEffect(() => {
     if (!userId) return undefined;
     let cancelled = false;
@@ -162,13 +191,29 @@ function SavingsContent({ onLock }) {
           onPress: async () => {
             await deleteSaving(db, userId, item.id);
             setVersion((v) => v + 1);
+            reload();
           },
         },
       ]
     );
   }
 
-  const total = (items ?? []).reduce((sum, s) => sum + s.amount, 0);
+  function openSave() {
+    if (!summary) return;
+    if (!summary.hasBudget) {
+      Alert.alert('Önce bütçeni gir', 'Para ayırabilmek için Bütçe sekmesinden bu ayın bütçesini gir.');
+    } else if (summary.remaining <= 0) {
+      Alert.alert('Ayrılacak para yok', 'Bu ay bütçenden kalan para olmadığı için birikime para ayıramazsın.');
+    } else {
+      setSaveOpen(true);
+    }
+  }
+
+  async function handleSave(amount) {
+    await addSaving(db, userId, month, amount);
+    setVersion((v) => v + 1);
+    await reload();
+  }
 
   return (
     <>
@@ -180,47 +225,89 @@ function SavingsContent({ onLock }) {
         </Pressable>
       </View>
 
-      <Card style={styles.heroCard}>
-        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Toplam birikim</Text>
-        <Text style={[styles.total, { color: colors.text }]}>{formatMoney(total)}</Text>
-        <Text style={[styles.muted, { color: colors.textMuted }]}>
-          Özet ekranındaki “Kalan parayı ayır” butonuyla birikimine para ekleyebilirsin. Beklet
-          sekmesinde vazgeçtiğin isteklerin parası da buraya gelir.
-        </Text>
-      </Card>
-
-      <SectionHeader title="Hareketler" subtitle="Geri almak için bir kayda dokun" />
       {items === null ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
-      ) : items.length === 0 ? (
-        <Card>
-          <Text style={[styles.muted, { color: colors.textMuted }]}>Henüz birikime para ayırmadın.</Text>
-        </Card>
       ) : (
-        <Card>
-          {items.map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={() => confirmRemove(item)}
-              style={({ pressed }) => [styles.itemRow, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <IconBadge backgroundColor={`${colors.success}26`}>
-                <Ionicons name="arrow-down-circle-outline" size={20} color={colors.success} />
-              </IconBadge>
-              <View style={styles.flex}>
-                <Text style={[styles.itemTitle, { color: colors.text }]}>
-                  {item.wishTitle ? `🐷 ${item.wishTitle}: vazgeçtin` : `${formatMonth(item.month)} kalanından`}
-                </Text>
-                <Text style={[styles.itemSub, { color: colors.textMuted }]}>
-                  {formatDay(item.createdAt.slice(0, 10))}
-                </Text>
-              </View>
-              <Text style={[styles.itemAmount, { color: colors.success }]}>+{formatMoney(item.amount)}</Text>
-            </Pressable>
-          ))}
-        </Card>
+        <>
+          <SavingsHero stats={stats} />
+          <Button title="Kalan parayı ayır" variant="secondary" onPress={openSave} style={styles.saveButton} />
+
+          {items.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyEmoji}>🐷</Text>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Kumbaran seni bekliyor</Text>
+              <Text style={[styles.muted, styles.center, { color: colors.textMuted }]}>
+                Ay sonunda kalan paranı buradan ayırabilirsin. Beklet sekmesinde vazgeçtiğin isteklerin
+                parası da buraya gelir.
+              </Text>
+            </Card>
+          ) : (
+            <>
+              {stats.history.some((h) => h.total > 0) ? (
+                <>
+                  <SectionHeader title="Son 6 ay" subtitle="Ay ay birikime ayırdığın para" />
+                  <Card>
+                    <SavingsBarChart data={stats.history} />
+                  </Card>
+                </>
+              ) : null}
+
+              <SectionHeader title="Hareketler" subtitle="Geri almak için bir kayda dokun" />
+              {stats.groups.map((group) => (
+                <View key={group.month}>
+                  <View style={styles.monthHeader}>
+                    <Text style={[styles.monthLabel, { color: colors.text }]}>{formatMonth(group.month)}</Text>
+                    <Text style={[styles.monthTotal, { color: colors.textMuted }]}>{formatMoney(group.total)}</Text>
+                  </View>
+                  <Card style={styles.listCard}>
+                    {group.data.map((item, i) => (
+                      <View key={item.id}>
+                        {i > 0 ? <Divider /> : null}
+                        <SavingRow item={item} onPress={() => confirmRemove(item)} />
+                      </View>
+                    ))}
+                  </Card>
+                </View>
+              ))}
+            </>
+          )}
+        </>
       )}
+
+      <SaveRemainingSheet
+        visible={saveOpen}
+        month={month}
+        remaining={summary?.remaining ?? 0}
+        onSubmit={handleSave}
+        onClose={() => setSaveOpen(false)}
+      />
     </>
+  );
+}
+
+function SavingRow({ item, onPress }) {
+  const { colors } = useAppTheme();
+  const fromWish = Boolean(item.wishTitle);
+  const color = fromWish ? colors.warning : colors.success;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.itemRow, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <IconBadge backgroundColor={`${color}26`}>
+        <Ionicons name={fromWish ? 'hourglass-outline' : 'arrow-down-circle-outline'} size={20} color={color} />
+      </IconBadge>
+      <View style={styles.flex}>
+        <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
+          {item.wishTitle ?? 'Ay sonundan kalan'}
+        </Text>
+        <Text style={[styles.itemSub, { color: colors.textMuted }]}>
+          {`${fromWish ? 'Vazgeçtin · ' : ''}${formatDay(item.createdAt.slice(0, 10))}`}
+        </Text>
+      </View>
+      <Text style={[styles.itemAmount, { color: colors.success }]}>+{formatMoney(item.amount)}</Text>
+    </Pressable>
   );
 }
 
@@ -241,13 +328,8 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22, fontWeight: '800', marginBottom: spacing.xs },
   lockText: { marginBottom: spacing.lg },
-  bioLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
+  bioButton: { marginBottom: spacing.md },
+  passwordLink: { alignSelf: 'center', paddingVertical: spacing.sm },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,9 +340,20 @@ const styles = StyleSheet.create({
   heading: { fontSize: 28, fontWeight: '800' },
   lockButton: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lockButtonText: { fontWeight: '700' },
-  heroCard: { paddingVertical: spacing.lg },
-  cardLabel: { fontSize: 13, fontWeight: '600' },
-  total: { fontSize: 36, fontWeight: '800', marginVertical: spacing.sm },
+  saveButton: { marginBottom: spacing.md },
+  emptyCard: { alignItems: 'center', paddingVertical: spacing.lg },
+  emptyEmoji: { fontSize: 40, marginBottom: spacing.sm },
+  emptyTitle: { fontSize: 17, fontWeight: '800', marginBottom: spacing.xs },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  monthLabel: { fontSize: 14, fontWeight: '700' },
+  monthTotal: { fontSize: 13, fontWeight: '600' },
+  listCard: { paddingVertical: spacing.xs },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
   itemTitle: { fontSize: 15, fontWeight: '600' },
   itemSub: { fontSize: 12, marginTop: 2 },
