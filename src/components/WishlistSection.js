@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Card from './Card';
 import Button from './Button';
-import IconBadge from './IconBadge';
-import ProgressBar from './ProgressBar';
+import Divider from './Divider';
+import RescueHero from './RescueHero';
 import SectionHeader from './SectionHeader';
+import { DueCard, NeedRow, WantCard } from './WishCards';
 import WishFormSheet from './WishFormSheet';
 import RescueCelebration from './RescueCelebration';
 import { useAppTheme } from '../context/ThemeContext';
@@ -19,20 +19,10 @@ import {
 } from '../db/wishlistRepository';
 import { requestReminderPermission, syncReminders } from '../services/reminderService';
 import { formatMoney } from '../utils/money';
-import {
-  formatTimeLeft,
-  formatWorkDays,
-  formatWorkHours,
-  isWishDue,
-  rescueRank,
-  WAIT_DAYS,
-  waitRatio,
-  workComment,
-  workHours,
-} from '../utils/wishlist';
-import { radius, spacing } from '../theme/themes';
+import { isWishDue, WAIT_DAYS } from '../utils/wishlist';
+import { spacing } from '../theme/themes';
 
-const RESCUED_PREVIEW = 5;
+const RESCUED_PREVIEW = 3;
 
 // Beklet sekmesinin içeriği. wishlist: useWishlist sonucu.
 export default function WishlistSection({ db, userId, wishlist }) {
@@ -49,6 +39,8 @@ export default function WishlistSection({ db, userId, wishlist }) {
   const due = waiting.filter((w) => isWishDue(w, now));
   const wants = waiting.filter((w) => w.kind === 'istek' && !isWishDue(w, now));
   const needs = waiting.filter((w) => w.kind === 'ihtiyac');
+  const needsTotal = needs.reduce((sum, w) => sum + w.amount, 0);
+  const visibleRescued = showAllRescued ? rescued : rescued.slice(0, RESCUED_PREVIEW);
 
   // Kaydı değiştirir, listeyi ve bildirimleri yeniler. Başarılıysa true döner.
   // İşlem sürerken gelen ikinci dokunuş yok sayılır; para iki kez aktarılmasın.
@@ -122,10 +114,7 @@ export default function WishlistSection({ db, userId, wishlist }) {
 
   return (
     <>
-      <RescuedCard rescued={rescued} income={income} />
-
-      <Button title="Almadan önce beklet" onPress={() => setFormOpen(true)} style={styles.addButton} />
-
+      {/* Cevap bekleyen istekler en üstte durur */}
       {due.map((wish) => (
         <DueCard
           key={wish.id}
@@ -135,6 +124,10 @@ export default function WishlistSection({ db, userId, wishlist }) {
           onRescue={() => rescue(wish)}
         />
       ))}
+
+      <RescueHero rescued={rescued} income={income} />
+
+      <Button title="Almadan önce beklet" onPress={() => setFormOpen(true)} style={styles.addButton} />
 
       {waiting.length === 0 ? (
         <Card style={styles.empty}>
@@ -148,7 +141,7 @@ export default function WishlistSection({ db, userId, wishlist }) {
 
       {wants.length > 0 ? (
         <>
-          <SectionHeader title="✨ İstekler" subtitle="Bekleme odasındalar" />
+          <SectionHeader title="✨ İstekler" subtitle={`${WAIT_DAYS} gün dolunca sana tekrar sorarız`} />
           {wants.map((wish) => (
             <WantCard
               key={wish.id}
@@ -169,10 +162,16 @@ export default function WishlistSection({ db, userId, wishlist }) {
 
       {needs.length > 0 ? (
         <>
-          <SectionHeader title="🧺 İhtiyaçlar" subtitle="Alana kadar burada bekler" />
-          <Card>
-            {needs.map((wish) => (
-              <NeedRow key={wish.id} wish={wish} onBuy={() => buy(wish)} onRemove={() => remove(wish)} />
+          <SectionHeader
+            title="🧺 İhtiyaçlar"
+            subtitle={`Aldığına dokun · toplam ${formatMoney(needsTotal)}`}
+          />
+          <Card style={styles.listCard}>
+            {needs.map((wish, i) => (
+              <View key={wish.id}>
+                {i > 0 ? <Divider /> : null}
+                <NeedRow wish={wish} onBuy={() => buy(wish)} onRemove={() => remove(wish)} />
+              </View>
             ))}
           </Card>
         </>
@@ -181,19 +180,21 @@ export default function WishlistSection({ db, userId, wishlist }) {
       {rescued.length > 0 ? (
         <>
           <SectionHeader title="🏆 Vazgeçtiklerin" subtitle="Geri almak için bir kayda dokun" />
-          <Card>
-            {(showAllRescued ? rescued : rescued.slice(0, RESCUED_PREVIEW)).map((wish) => (
-              <Pressable
-                key={wish.id}
-                onPress={() => restore(wish)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
-              >
-                <Text style={[styles.flex, styles.rescuedTitle, { color: colors.textMuted }]} numberOfLines={1}>
-                  {wish.title}
-                </Text>
-                <Text style={[styles.rowAmount, { color: colors.success }]}>+{formatMoney(wish.amount)}</Text>
-              </Pressable>
+          <Card style={styles.listCard}>
+            {visibleRescued.map((wish, i) => (
+              <View key={wish.id}>
+                {i > 0 ? <Divider /> : null}
+                <Pressable
+                  onPress={() => restore(wish)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <Text style={[styles.flex, styles.rescuedTitle, { color: colors.textMuted }]} numberOfLines={1}>
+                    {wish.title}
+                  </Text>
+                  <Text style={[styles.rowAmount, { color: colors.success }]}>+{formatMoney(wish.amount)}</Text>
+                </Pressable>
+              </View>
             ))}
             {rescued.length > RESCUED_PREVIEW ? (
               <Pressable
@@ -222,122 +223,6 @@ export default function WishlistSection({ db, userId, wishlist }) {
   );
 }
 
-function RescuedCard({ rescued, income }) {
-  const { colors } = useAppTheme();
-  const total = rescued.reduce((sum, w) => sum + w.amount, 0);
-  const hours = total > 0 ? workHours(total, income) : null;
-  const rank = rescueRank(rescued.length);
-
-  return (
-    <Card style={[styles.rescuedCard, { borderColor: colors.success }]}>
-      <View style={styles.rescuedTop}>
-        <Text style={styles.rankEmoji}>{rank.emoji}</Text>
-        <View style={styles.flex}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Kurtarılan para</Text>
-          <Text style={[styles.total, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(total)}
-          </Text>
-          <Text style={[styles.rankTitle, { color: colors.text }]}>{rank.title}</Text>
-        </View>
-      </View>
-      <Text style={[styles.muted, { color: colors.textMuted }]}>
-        {hours !== null ? `${formatWorkHours(hours)} çalışmaya bedel! ` : ''}
-        {rank.next
-          ? `“${rank.next.title}” olmana ${rank.next.remaining} vazgeçiş kaldı.`
-          : 'En yüksek rütbedesin, efsanesin!'}
-      </Text>
-    </Card>
-  );
-}
-
-function WorkTime({ wish, income }) {
-  const { colors } = useAppTheme();
-  const hours = workHours(wish.amount, income);
-  if (hours === null) return null;
-  const days = formatWorkDays(hours);
-  return (
-    <View style={[styles.workBox, { backgroundColor: colors.surfaceAlt }]}>
-      <Text style={[styles.workHours, { color: colors.warning }]}>
-        {`⏳ ${formatWorkHours(hours)} çalışma`}
-        {days ? <Text style={[styles.workDays, { color: colors.textMuted }]}>{`  ${days}`}</Text> : null}
-      </Text>
-      <Text style={[styles.workComment, { color: colors.textMuted }]}>{workComment(hours)}</Text>
-    </View>
-  );
-}
-
-function DueCard({ wish, income, onKeep, onRescue }) {
-  const { colors } = useAppTheme();
-  return (
-    <Card style={[styles.dueCard, { borderColor: colors.warning }]}>
-      <Text style={styles.dueEmoji}>🤔</Text>
-      <Text style={[styles.dueTitle, { color: colors.text }]}>{`“${wish.title}”`}</Text>
-      <Text style={[styles.dueQuestion, { color: colors.text }]}>Hâlâ istiyor musun?</Text>
-      <Text style={[styles.dueAmount, { color: colors.textMuted }]}>{formatMoney(wish.amount)}</Text>
-      <WorkTime wish={wish} income={income} />
-      <View style={styles.dueActions}>
-        <Button title="Evet 😍" variant="secondary" onPress={onKeep} style={styles.flex} />
-        <Button title="Hayır 🙅" onPress={onRescue} style={styles.flex} />
-      </View>
-    </Card>
-  );
-}
-
-function WantCard({ wish, income, now, onRescue, onRemove }) {
-  const { colors } = useAppTheme();
-  return (
-    <Card>
-      <View style={styles.row}>
-        <Text style={[styles.flex, styles.rowTitle, { color: colors.text }]}>{wish.title}</Text>
-        <Text style={[styles.rowAmount, { color: colors.text }]}>{formatMoney(wish.amount)}</Text>
-      </View>
-      <WorkTime wish={wish} income={income} />
-      <ProgressBar ratio={waitRatio(wish, now)} height={8} />
-      <Text style={[styles.timeLeft, { color: colors.textMuted }]}>
-        {`Sana sormamıza ${formatTimeLeft(wish.askAt - now)} var`}
-      </Text>
-      <View style={styles.wantActions}>
-        <Pressable onPress={onRescue} hitSlop={8} accessibilityRole="button">
-          <Text style={[styles.linkText, { color: colors.success }]}>🐷 Şimdiden vazgeçtim</Text>
-        </Pressable>
-        <DeleteButton title={wish.title} onPress={onRemove} />
-      </View>
-    </Card>
-  );
-}
-
-function NeedRow({ wish, onBuy, onRemove }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={styles.row}>
-      <Pressable
-        onPress={onBuy}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`${wish.title}: aldım`}
-      >
-        <IconBadge backgroundColor={`${colors.success}26`}>
-          <Ionicons name="checkmark" size={22} color={colors.success} />
-        </IconBadge>
-      </Pressable>
-      <View style={styles.flex}>
-        <Text style={[styles.rowTitle, { color: colors.text }]}>{wish.title}</Text>
-        <Text style={[styles.needAmount, { color: colors.textMuted }]}>{formatMoney(wish.amount)}</Text>
-      </View>
-      <DeleteButton title={wish.title} onPress={onRemove} />
-    </View>
-  );
-}
-
-function DeleteButton({ title, onPress }) {
-  const { colors } = useAppTheme();
-  return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${title}: sil`}>
-      <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
@@ -345,37 +230,13 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, lineHeight: 18, marginBottom: spacing.sm },
   loader: { marginTop: spacing.lg },
   addButton: { marginBottom: spacing.md },
-  cardLabel: { fontSize: 13, fontWeight: '600' },
-  rescuedCard: { borderWidth: 1.5 },
-  rescuedTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
-  rankEmoji: { fontSize: 56 },
-  rankTitle: { fontSize: 14, fontWeight: '700' },
-  total: { fontSize: 32, fontWeight: '800', marginVertical: 2 },
   empty: { alignItems: 'center', paddingVertical: spacing.lg },
   emptyEmoji: { fontSize: 44 },
   emptyTitle: { fontSize: 17, fontWeight: '800', marginVertical: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  rowTitle: { fontSize: 16, fontWeight: '700' },
+  listCard: { paddingVertical: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md - 4 },
   rowAmount: { fontSize: 15, fontWeight: '700' },
-  needAmount: { fontSize: 13, marginTop: 2 },
   rescuedTitle: { fontSize: 15, textDecorationLine: 'line-through' },
-  more: { alignItems: 'center', paddingTop: spacing.sm },
+  more: { alignItems: 'center', paddingVertical: spacing.sm + 2 },
   linkText: { fontWeight: '700' },
-  workBox: { borderRadius: radius.md, padding: spacing.sm + 4, marginBottom: spacing.md, alignSelf: 'stretch' },
-  workHours: { fontSize: 16, fontWeight: '800' },
-  workDays: { fontSize: 13, fontWeight: '600' },
-  workComment: { fontSize: 13, marginTop: 2 },
-  timeLeft: { fontSize: 13, marginTop: spacing.sm },
-  wantActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-  },
-  dueCard: { borderWidth: 2, alignItems: 'center' },
-  dueEmoji: { fontSize: 48 },
-  dueTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center', marginTop: spacing.xs },
-  dueQuestion: { fontSize: 16, fontWeight: '600', marginTop: 2 },
-  dueAmount: { fontSize: 15, fontWeight: '700', marginVertical: spacing.sm },
-  dueActions: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
 });

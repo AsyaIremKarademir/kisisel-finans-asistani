@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
 import { useAppTheme } from '../context/ThemeContext';
 import { formatMoney } from '../utils/money';
@@ -17,7 +18,7 @@ const PIECES = Array.from({ length: 18 }, (_, i) => ({
   duration: 1900 + ((i * 230) % 1200),
 }));
 
-// Bir istekten vazgeçilince açılan kutlama: kumbara zıplar, paralar yağar.
+// Bir istekten vazgeçilince açılan kutlama: cüzdan zıplar, paralar yağar.
 // wish null ise kapalıdır; wish.saved birikime aktarılan tutardır.
 export default function RescueCelebration({ wish, income, onClose }) {
   return (
@@ -55,7 +56,9 @@ function Celebration({ wish, income, onClose }) {
         style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.success }]}
         accessibilityViewIsModal
       >
-        <Animated.Text style={[styles.pig, { transform: [{ scale }] }]}>🐷</Animated.Text>
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Ionicons name="wallet" size={76} color={colors.success} />
+        </Animated.View>
         <Text style={[styles.title, { color: colors.text }]}>Para kurtarıldı!</Text>
         <Text style={[styles.amount, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
           {formatMoney(wish.amount)}
@@ -127,7 +130,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     alignItems: 'center',
   },
-  pig: { fontSize: 76 },
   title: { fontSize: 22, fontWeight: '800', marginTop: spacing.sm },
   amount: { fontSize: 36, fontWeight: '800', marginVertical: spacing.xs },
   text: { fontSize: 15, lineHeight: 22, textAlign: 'center' },

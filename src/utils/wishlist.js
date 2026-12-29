@@ -63,10 +63,10 @@ export function formatTimeLeft(ms) {
   return `${minutes} dakika`;
 }
 
-// Vazgeçilen istek sayısına göre kumbaranın rütbesi
+// Vazgeçilen istek sayısına göre kullanıcının rütbesi. Görseli emoji ya da icon (Ionicons)
 const RANKS = [
   { min: 0, emoji: '🐣', title: 'Çaylak bekletici' },
-  { min: 1, emoji: '🐷', title: 'Kumbara dostu' },
+  { min: 1, icon: 'wallet', title: 'Cüzdan dostu' },
   { min: 3, emoji: '🥷', title: 'Dürtü ninjası' },
   { min: 7, emoji: '🧙', title: 'Sabır büyücüsü' },
   { min: 15, emoji: '🐉', title: 'Hazine ejderhası' },
@@ -75,5 +75,10 @@ const RANKS = [
 export function rescueRank(count) {
   const index = RANKS.findLastIndex((r) => count >= r.min);
   const next = RANKS[index + 1];
-  return { ...RANKS[index], next: next ? { title: next.title, remaining: next.min - count } : null };
+  return {
+    ...RANKS[index],
+    next: next ? { title: next.title, remaining: next.min - count } : null,
+    // Sıradaki rütbeye giden yolun ne kadarı bitti (0-1)
+    progress: next ? (count - RANKS[index].min) / (next.min - RANKS[index].min) : 1,
+  };
 }

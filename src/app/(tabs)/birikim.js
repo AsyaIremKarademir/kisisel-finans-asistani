@@ -234,8 +234,8 @@ function SavingsContent({ onLock }) {
 
           {items.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <Text style={styles.emptyEmoji}>🐷</Text>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>Kumbaran seni bekliyor</Text>
+              <Ionicons name="wallet" size={44} color={colors.primary} style={styles.emptyIcon} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Cüzdanın seni bekliyor</Text>
               <Text style={[styles.muted, styles.center, { color: colors.textMuted }]}>
                 Ay sonunda kalan paranı buradan ayırabilirsin. Beklet sekmesinde vazgeçtiğin isteklerin
                 parası da buraya gelir.
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   lockButtonText: { fontWeight: '700' },
   saveButton: { marginBottom: spacing.md },
   emptyCard: { alignItems: 'center', paddingVertical: spacing.lg },
-  emptyEmoji: { fontSize: 40, marginBottom: spacing.sm },
+  emptyIcon: { marginBottom: spacing.sm },
   emptyTitle: { fontSize: 17, fontWeight: '800', marginBottom: spacing.xs },
   monthHeader: {
     flexDirection: 'row',
