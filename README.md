@@ -17,19 +17,24 @@ React Native ve Expo ile geliştirilmiş kişisel finans uygulaması.
 
 ## Ekran görüntüleri
 
-| Özet | Bütçe | Beklet | Birikim |
+| Özet | Bütçe | Taksitler | Aylık ekstre |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/ozet.png" width="200" alt="Kalan para ve yaklaşan ödemeler" /> | <img src="docs/screenshots/butce.png" width="200" alt="Aylık bütçe ve güne göre harcamalar" /> | <img src="docs/screenshots/beklet.png" width="200" alt="Bekletilen istekler ve kurtarılan para" /> | <img src="docs/screenshots/birikim.png" width="200" alt="Toplam birikim ve aylık grafik" /> |
+| <img src="docs/screenshots/ozet.png" width="200" alt="Kalan para ve yaklaşan ödemeler" /> | <img src="docs/screenshots/butce.png" width="200" alt="Aylık bütçe, sabit giderler ve taksitler" /> | <img src="docs/screenshots/taksitler.png" width="200" alt="Giderler çıkınca kalan para ve taksit listesi" /> | <img src="docs/screenshots/ekstre.png" width="200" alt="Aylık ekstre ve gelecek taksitler" /> |
 
-| Kurlar | Grafikler | Kişiselleştirme | Okyanus teması |
+| Beklet | Birikim | Kurlar | Grafikler |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/kurlar.png" width="200" alt="Döviz ve altın kurları, çevirici" /> | <img src="docs/screenshots/grafikler.png" width="200" alt="Kategorilere göre harcama grafiği" /> | <img src="docs/screenshots/ayarlar.png" width="200" alt="Vurgu rengi ve arka plan motifi seçimi" /> | <img src="docs/screenshots/tema.png" width="200" alt="Okyanus teması ve hareketli kar motifi" /> |
+| <img src="docs/screenshots/beklet.png" width="200" alt="Bekletilen istekler ve kurtarılan para" /> | <img src="docs/screenshots/birikim.png" width="200" alt="Toplam birikim ve aylık grafik" /> | <img src="docs/screenshots/kurlar.png" width="200" alt="Döviz ve altın kurları, çevirici" /> | <img src="docs/screenshots/grafikler.png" width="200" alt="Kategorilere göre harcama grafiği" /> |
+
+| Kişiselleştirme | Okyanus teması |
+| :---: | :---: |
+| <img src="docs/screenshots/ayarlar.png" width="200" alt="Vurgu rengi ve arka plan motifi seçimi" /> | <img src="docs/screenshots/tema.png" width="200" alt="Okyanus teması ve hareketli kar motifi" /> |
 
 <sub>Görüntülerdeki kişi ve tutarlar örnektir.</sub>
 
 ## Özellikler
 
 - **Bütçe takibi:** Aylık gelir, sabit giderler ve günlük harcamalar. Kalan parayı ve günde ne kadar harcayabileceğini gösterir.
+- **Taksitler ve aylık ekstre:** Peşinatlı ya da peşinatsız taksitleri aylara böler ve bütçeden düşer. Ayın gelir ve giderlerini, gelecek taksitlerin toplamını ve önümüzdeki aylarda tahmini kalan parayı gösterir.
 - **Fiş tarama:** Fiş veya faturanın fotoğrafından tutarı, tarihi ve kategoriyi okuyup harcama formunu doldurur.
 - **Almadan önce beklet:** Bir isteği 3 gün bekletir, fiyatının kaç saatlik çalışmaya denk geldiğini gösterir. Vazgeçersen parası birikime geçer.
 - **Kilitli birikim:** Birikim ekranı şifre, parmak izi veya yüz tanıma ile açılır.
@@ -88,7 +93,7 @@ src/
 ├── hooks/        Veri ve cihaz hook'ları
 ├── services/     OCR, kurlar, bildirim, PDF rapor
 ├── theme/        Temalar, renkler ve motifler
-└── utils/        Para, tarih ve fiş okuma yardımcıları
+└── utils/        Para, tarih, taksit ve fiş okuma yardımcıları
 ```
 
 ## Gizlilik
